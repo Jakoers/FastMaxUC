@@ -1,56 +1,115 @@
 #pragma once
 
 #include <cstddef>
-#include <unordered_set>
-#include <unordered_map>
+#include <vector>
 #include <istream>
 
-struct Vertex
+#include <set>
+#include <queue>
+#include <memory>
+#include <algorithm>
+#include <iterator>
+
+#include "utils.hpp"
+
+namespace UncertainGraph
 {
-    using id_t = std::size_t;
+using id_t = std::size_t;
+struct Graph
+{
+    std::set<id_t>                                    vertices;
+    std::shared_ptr<std::vector<std::vector<double>>> edges;
+    id_t                                              verticesSize;
 
-    id_t const  id;
-    std::size_t degree;
-
-    Vertex(std::size_t const id) : id(id) { degree = 0; }
-    Vertex(Vertex const &rhs) : id(rhs.id), degree(rhs.degree) {}
-    Vertex(Vertex &&rhs) noexcept : id(rhs.id), degree(rhs.degree)
+    Graph(id_t const VerticesSize) :
+        verticesSize(VerticesSize),
+        edges(std::make_shared<std::vector<std::vector<double>>>(
+            VerticesSize, std::vector<double>(VerticesSize, 0.0)))
     {
-        rhs.degree = 0;
+        for (id_t i = 0; i < verticesSize; ++i)
+        {
+            vertices.insert(i + 1);
+        }
     }
 
-    bool operator==(Vertex const &rhs) const { return id == rhs.id; }
+    Graph(const Graph &rhs) :
+        vertices(rhs.vertices), edges(rhs.edges), verticesSize(rhs.verticesSize)
+    {
+    }
+
+    double getEdge(id_t const from, id_t const to) const
+    {
+        if (from > verticesSize || to > verticesSize)
+            return 0.0;
+
+        return (*edges)[from - 1][to - 1];
+    }
+
+    std::size_t getVertexDegree(id_t const vertex) const
+    {
+        std::size_t degree = 0;
+        for (auto u : vertices)
+        {
+            if ((*edges)[vertex - 1][u - 1] != 0.0)
+                ++degree;
+        }
+        return degree;
+    }
+
+    std::set<id_t> getNeighbors(id_t const vertex) const
+    {
+        std::set<id_t> neighbors;
+        for (auto u : vertices)
+        {
+            if ((*edges)[vertex - 1][u - 1] != 0.0)
+                neighbors.insert(u);
+        }
+        return neighbors;
+    }
+
+    double topKProbability(id_t const vertex, std::size_t const k) const
+    {
+        auto neighbors = getNeighbors(vertex);
+        if (neighbors.size() < k)
+            return 0.0;
+        std::priority_queue<double, std::vector<double>, std::greater<double>>
+            q;
+        for (auto u : neighbors)
+        {
+            auto p = (*edges)[vertex - 1][u - 1];
+            if (q.size() < k)
+                q.push(p);
+            else if (p > q.top())
+            {
+                q.pop();
+                q.push(p);
+            }
+        }
+
+        auto topKProb = 1.0;
+        for (std::size_t i = 0; i < k; ++i)
+        {
+            topKProb *= q.top();
+            q.pop();
+        }
+        return topKProb;
+    }
+
+    Graph induceByVertices(std::set<id_t> const &vertices) const
+    {
+        std::set<id_t> newVertices;
+        std::set_intersection(this->vertices.begin(), this->vertices.end(),
+                              vertices.begin(), vertices.end(),
+                              std::inserter(newVertices, newVertices.begin()));
+        return Graph(*this, newVertices);
+    }
+
+private:
+    Graph(const Graph &rhs, const std::set<id_t> &vertices) :
+        vertices(vertices), edges(rhs.edges), verticesSize(rhs.verticesSize)
+    {
+    }
 };
+} // namespace UncertainGraph
 
-// struct Edge
-// {
-//     std::size_t const u;
-//     std::size_t const v;
-//     double const      prob;
-
-//     Edge(std::size_t const u, std::size_t const v, double const prob) :
-//         u(u), v(v), prob(prob)
-//     {
-//     }
-//     Edge(Edge const &rhs) : u(rhs.u), v(rhs.v), prob(rhs.prob) {}
-//     Edge(Edge &&rhs) noexcept : u(rhs.u), v(rhs.v), prob(rhs.prob) {}
-
-//     bool operator==(Edge const &rhs) const { return u == rhs.u && v == rhs.v;
-//     }
-// };
-
-struct Vertex_hash
-{
-    using id_t = Vertex::id_t;
-    id_t operator()(Vertex const &v) const { return std::hash<id_t>()(v.id); }
-};
-
-struct UncertainGraph
-{
-    std::unordered_set<Vertex, Vertex_hash> vertices;
-    std::unordered_map<Vertex, std::unordered_map<Vertex, double, Vertex_hash>,
-                       Vertex_hash>
-        edges;
-};
-
-std::istream &operator>>(std::istream &is, UncertainGraph &graph);
+std::istream &operator>>(std::istream &is, UncertainGraph::Graph &graph);

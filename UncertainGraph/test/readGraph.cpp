@@ -1,22 +1,22 @@
 #include "UncertainGraph.hpp"
 #include <iostream>
 #include <fstream>
+#include <cassert>
 
 using std::fstream;
 
 using std::cout;
 using std::endl;
 
+using UncertainGraph::Graph;
+
 int main(int argc, char *argv[])
 {
     if (argc == 1)
         return -1;
-    auto           f = fstream(argv[1], std::ios::in);
-    UncertainGraph graph;
+    auto  f = fstream(argv[1], std::ios::in);
+    Graph graph(8);
     f >> graph;
-    Vertex v{1};
-    Vertex u{2};
-    if (graph.edges[u][v] != 0.9)
-        return 1;
+    assert(graph.getEdge(1, 2) == 0.9);
     return 0;
 }
