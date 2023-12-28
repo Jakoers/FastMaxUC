@@ -1,11 +1,5 @@
-<<<<<<< HEAD
 build/
 .vscode/
 **/bin/
 **/lib/
 *.code-workspace
-=======
-build
-.vscode
-**/bin/
->>>>>>> parent of ddb2edb ([fix] delete irrelevant file cache)
