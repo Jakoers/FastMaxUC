@@ -8,15 +8,14 @@ using std::fstream;
 using std::cout;
 using std::endl;
 
-using UncertainGraph::Graph;
+using namespace GraphNameSpace;
 
 int main(int argc, char *argv[])
 {
     if (argc == 1)
         return -1;
     auto  f = fstream(argv[1], std::ios::in);
-    Graph graph(8);
-    f >> graph;
-    assert(graph.topKProbability(8, 3) == 0.9);
+    UncertainGraph g = buildFromFile_uncertain(f);
+    assert(g.topKProability(8, 3) == 0.9);
     return 0;
 }

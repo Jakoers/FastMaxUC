@@ -6,27 +6,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED on)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
-include_directories(${PROJECT_SOURCE_DIR}/include)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../Graph ${CMAKE_CURRENT_SOURCE_DIR}/../Graph/lib)
+include_directories(${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/../Graph/include)
+
 set(SOURCR_DIR ${PROJECT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 
 add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp)
+target_link_libraries(UncertainGraph Graph)
 
-add_executable(checkGraph ${SOURCR_DIR}/main.cpp)
-target_link_libraries(checkGraph UncertainGraph)
+add_executable(checkUGraph ${SOURCR_DIR}/main.cpp)
+target_link_libraries(checkUGraph UncertainGraph)
 
 enable_testing()
-# set(CTEST_BINARY_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
 
-add_executable(test_readGraph ${TEST_DIR}/readGraph.cpp)
-target_link_libraries(test_readGraph UncertainGraph)
-add_test(NAME test_readGraph COMMAND $<TARGET_FILE:test_readGraph> ${TEST_DIR}/graph1.txt)
+add_executable(test_readUGraph ${TEST_DIR}/readUGraph.cpp)
+target_link_libraries(test_readUGraph UncertainGraph)
+add_test(NAME test_readUGraph COMMAND $<TARGET_FILE:test_readUGraph> ${TEST_DIR}/graph1.txt)
 
 add_executable(test_topK ${TEST_DIR}/topK.cpp)
 target_link_libraries(test_topK UncertainGraph)
 add_test(NAME test_topK COMMAND $<TARGET_FILE:test_topK> ${TEST_DIR}/graph1.txt)
-
-add_executable(test_inducedByVertices ${TEST_DIR}/inducedByVertices.cpp)
-target_link_libraries(test_inducedByVertices UncertainGraph)
-add_test(NAME test_inducedByVertices COMMAND $<TARGET_FILE:test_inducedByVertices> ${TEST_DIR}/graph1.txt)
