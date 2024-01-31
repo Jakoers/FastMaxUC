@@ -9,8 +9,7 @@ using namespace GraphNameSpace;
 using std::fstream;
 using std::unordered_set;
 
-static bool unordered_set_compare(unordered_set<id_t> s1,
-                                  unordered_set<id_t> s2)
+static bool unordered_set_compare(verticeSet_t s1, verticeSet_t s2)
 {
     if (s1.size() != s2.size())
         return false;
@@ -27,13 +26,12 @@ int main(int argc, char *argv[])
 {
     if (argc == 1)
         return -1;
-    auto  f = fstream(argv[1], std::ios::in);
-    Graph g = buildFromFile(f);
+    auto f = fstream(argv[1], std::ios::in);
+    auto g = buildFromFile(f);
     assert(g.verticesSize == 8);
     assert(g.getVertexDegree(1) == 4);
     assert(g.getVertexDegree(8) == 7);
-    // 顶点的内部id是图中id-1
-    assert(unordered_set_compare(g.getVertexNeighbors(4), {2, 4, 5, 6, 7}));
+    assert(unordered_set_compare(g.getVertexNeighbors(4), {3, 5, 6, 7, 8}));
 
     return 0;
 }

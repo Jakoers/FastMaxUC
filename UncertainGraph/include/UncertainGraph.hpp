@@ -11,16 +11,18 @@
 #include <iterator>
 
 #include "../../Graph/include/Graph.hpp"
-#include "utils.hpp"
+// #include "utils.hpp"
 
 namespace GraphNameSpace
 {
 class UncertainGraph : public Graph
 {
     friend UncertainGraph buildFromFile_uncertain(std::istream &is);
+    using proabilities_t = std::vector<std::vector<double>>;
 
 public:
-    std::vector<std::vector<double>> proabilities;
+    proabilities_t   proabilities;
+    std::vector<int> topk_tau_core_degree;
 
     UncertainGraph(std::size_t const _VerticesSize) : Graph(_VerticesSize)
     {
@@ -41,14 +43,16 @@ public:
         if (from > verticesSize || to > verticesSize)
             return 0.0;
 
-        return proabilities[from - 1][to - 1];
+        return proabilities[from][to];
     }
+
+    int getVertexDegree(id_t const vertex) const { return degree[vertex]; }
 
     double topKProability(id_t const vertex, std::size_t const k) const
     {
-        auto neighbors = getVertexNeighbors(vertex);
-        if (neighbors.size() < k)
+        if (getVertexDegree(vertex) < k)
             return 0.0;
+        const auto &neighbors = getVertexNeighbors(vertex);
         std::priority_queue<double, std::vector<double>, std::greater<double>>
             q;
         for (auto u : neighbors)
@@ -72,16 +76,37 @@ public:
         return topKPro;
     }
 
+    /**
+     * @brief
+     * 转为topk-tau-core，每个顶点在core中的度数存储在topk_tau_core_degree中
+     *
+     * @param k
+     * @param tau
+     * @return verticeSet_t 组成core的顶点集
+     */
+    UncertainGraph &toTopkTauCore(size_t k, double tau);
+
 protected:
-    UncertainGraph(std::unordered_set<id_t>              &&_vertices,
-                   std::vector<std::unordered_set<id_t>> &&_edges,
-                   std::size_t                             _verticesSize,
-                   std::vector<std::vector<double>>      &&_proabilities) :
-        Graph(std::move(_vertices), std::move(_edges), _verticesSize),
+    UncertainGraph(verticeSet_t &&_vertices, edgeSet_t &&_edges,
+                   std::size_t _verticesSize, std::vector<int> &&degree,
+                   std::vector<std::vector<double>> &&_proabilities) :
+        Graph(std::move(_vertices), std::move(_edges), _verticesSize,
+              std::move(degree)),
         proabilities(_proabilities)
     {
     }
 };
 
 UncertainGraph buildFromFile_uncertain(std::istream &is);
+
+/**
+ * @brief Get the Degeneracy Order object
+ *
+ * @param g
+ * @return std::vector<id_t>
+ */
+std::vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau);
+
+std::vector<int> &getColor(UncertainGraph    &g,
+                           std::vector<id_t> &degeneracyOrder);
 } // namespace GraphNameSpace

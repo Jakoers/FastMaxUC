@@ -6,9 +6,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED on)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
-include_directories(${PROJECT_SOURCE_DIR}/include)
-
 add_subdirectory(UncertainGraph)
+
+include_directories(${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/UncertainGraph/include
+    ${PROJECT_SOURCE_DIR}/Graph/include)
+
 # add_subdirectory(Graph)
+set(SOURCR_DIR ${PROJECT_SOURCE_DIR}/src)
+set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
+set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
+
+add_library(algo STATIC ${SOURCR_DIR}/algo.cpp)
+target_link_libraries(algo UncertainGraph)
+
+add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
+target_link_libraries(MaximumKTauClique algo)
 
 enable_testing()
+add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
+target_link_libraries(test_KTauClique algo)
+add_test(NAME test_KTauClique COMMAND $<TARGET_FILE:test_KTauClique> ${TEST_DIR}/graph.txt)
