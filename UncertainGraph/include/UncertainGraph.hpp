@@ -17,7 +17,7 @@ namespace GraphNameSpace
 {
 class UncertainGraph : public Graph
 {
-    friend UncertainGraph buildFromFile_uncertain(std::istream &is);
+    friend UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb);
     using proabilities_t = std::vector<std::vector<double>>;
 
 public:
@@ -32,13 +32,13 @@ public:
     }
 
     UncertainGraph(const UncertainGraph &rhs) :
-        Graph(rhs), proabilities(rhs.proabilities)
+        Graph(rhs), proabilities(rhs.proabilities),topk_tau_core_degree(rhs.topk_tau_core_degree)
     {
     }
 
     ~UncertainGraph() = default;
 
-    double getEdgeProability(id_t const from, id_t const to) const
+    double getEdgeProbability(id_t const from, id_t const to) const
     {
         if (from > verticesSize || to > verticesSize)
             return 0.0;
@@ -57,7 +57,7 @@ public:
             q;
         for (auto u : neighbors)
         {
-            auto p = getEdgeProability(vertex, u);
+            auto p = getEdgeProbability(vertex, u);
             if (q.size() < k)
                 q.push(p);
             else if (p > q.top())
@@ -97,7 +97,8 @@ protected:
     }
 };
 
-UncertainGraph buildFromFile_uncertain(std::istream &is);
+UncertainGraph buildFromFile_uncertain(std::istream &is,
+                                       bool          needGenProb = false);
 
 /**
  * @brief Get the Degeneracy Order object

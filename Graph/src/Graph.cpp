@@ -12,7 +12,7 @@ Graph buildFromFile(std::istream &is)
     verticeSet_t vertices;
     edgeSet_t    edges;
     vector<int>  degree(verticesSize + 1, 0);
-    edges.resize(verticesSize);
+    edges.resize(verticesSize + 1);
     for (std::size_t _ = 0; _ < edgesSize; _++)
     {
         id_t u, v;

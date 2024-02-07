@@ -16,6 +16,6 @@ int main(int argc, char *argv[])
         return -1;
     auto  f = fstream(argv[1], std::ios::in);
     auto g = buildFromFile_uncertain(f);
-    assert(g.getEdgeProability(1, 2) == 0.9);
+    assert(g.getEdgeProbability(1, 2) == 0.9);
     return 0;
 }

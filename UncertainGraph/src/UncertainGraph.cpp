@@ -1,6 +1,7 @@
 #include "UncertainGraph.hpp"
 #include <algorithm>
 #include <numeric>
+#include <cmath>
 
 #include <queue>
 
@@ -14,7 +15,7 @@ using std::min;
 
 namespace GraphNameSpace
 {
-UncertainGraph buildFromFile_uncertain(std::istream &is)
+UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
 {
     std::size_t verticesSize;
     std::size_t edgesSize;
@@ -34,6 +35,10 @@ UncertainGraph buildFromFile_uncertain(std::istream &is)
         id_t   u, v;
         double p;
         is >> u >> v >> p;
+        if(needGenProb)
+        {
+            p = 1 - exp(-p/2.0);
+        }
         edges[u].insert(v);
         edges[v].insert(u);
         proabilities[u][v] = p;
@@ -99,7 +104,7 @@ static inline int tau_degree(UncertainGraph &g, vector<bool> &deleted, id_t v,
     auto target = tau / topk_1;
     for (; it != curNeighbour.end(); ++it)
     {
-        if (g.getEdgeProability(v, *it) < target)
+        if (g.getEdgeProbability(v, *it) < target)
             g.deleteEdge(v, *it);
     }
 

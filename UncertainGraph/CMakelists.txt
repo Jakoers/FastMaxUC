@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.27)
+cmake_minimum_required(VERSION 3.22)
 
 project(UncertainGraph)
 set(CMAKE_CXX_STANDARD 20)
@@ -14,7 +14,7 @@ set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 
 add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp)
-target_link_libraries(UncertainGraph Graph)
+target_link_libraries(UncertainGraph Graph m)
 
 add_executable(checkUGraph ${SOURCR_DIR}/main.cpp)
 target_link_libraries(checkUGraph UncertainGraph)

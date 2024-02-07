@@ -43,7 +43,7 @@ int main(int argc, char *argv[])
     // printSet(core);
     assert(unordered_set_compare(g.vertices, {4, 5, 6, 7, 8}));
     // g.induceByVertices(core);
-    for (auto v : getDegeneracyOrder(g))
+    for (auto v : getDegeneracyOrder(g,0.81))
     {
         cout << v << " ";
     }

@@ -35,7 +35,7 @@ static CanSet_t genSet(const id_t v, double target, CanSet_t &set,
     auto     neighbors = g.getVertexNeighbors(v);
     for (auto [u, p] : set)
     {
-        auto newProb = p * g.getEdgeProability(u, v);
+        auto newProb = p * g.getEdgeProbability(u, v);
         if (neighbors.find(u) != neighbors.end() && newProb >= target)
         {
             newSet.push_back({u, newProb});

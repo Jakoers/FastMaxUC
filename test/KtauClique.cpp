@@ -20,7 +20,7 @@ bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
     {
         for (auto jt = std::next(it); jt != vertices.end(); jt++)
         {
-            p *= g.getEdgeProability(*it, *jt);
+            p *= g.getEdgeProbability(*it, *jt);
             if (p < tau)
                 return false;
         }
