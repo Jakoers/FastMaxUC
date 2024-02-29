@@ -1,4 +1,5 @@
 #include "Graph.hpp"
+#include <algorithm>
 
 using std::vector;
 
@@ -28,5 +29,22 @@ Graph buildFromFile(std::istream &is)
     }
     return Graph(std::move(vertices), std::move(edges), verticesSize,
                  std::move(degree));
+}
+
+void Graph::toDAG(std::vector<id_t> &order)
+{
+    for (auto it = order.cbegin(); it != order.cend(); ++it)
+    {
+        auto &neighbours = getVertexNeighbors(*it);
+        for (auto jt = neighbours.begin(); jt != neighbours.end();)
+        {
+            if (std::find(it, order.cend(), *jt) == order.cend())
+            {
+                jt = neighbours.erase(jt);
+            }
+            else
+                ++jt;
+        }
+    }
 }
 } // namespace GraphNameSpace

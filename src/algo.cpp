@@ -1,6 +1,6 @@
 #include "algo.hpp"
 
-#include <algorithm>
+// #include <algorithm>
 #include "utils.hpp"
 
 using std::vector;
@@ -8,8 +8,16 @@ using std::unordered_set;
 using std::pair;
 using std::copy_if;
 
+#include <iostream>
+
 namespace GraphNameSpace
 {
+
+std::clock_t preStartTime;
+std::clock_t HeurStartTime;
+std::clock_t BBStartTime;
+std::clock_t BBEndTime;
+size_t       HeuristicSize;
 
 struct CanSetEle
 {
@@ -29,12 +37,14 @@ using CanSet_t = vector<CanSetEle>;
  * @return CanSet_t
  */
 static CanSet_t genSet(const id_t v, double target, CanSet_t &set,
-                       const UncertainGraph &g)
+                       const verticeSet_t &partial, const UncertainGraph &g)
 {
-    CanSet_t newSet;
-    auto     neighbors = g.getVertexNeighbors(v);
+    CanSet_t    newSet;
+    const auto &neighbors = g.getVertexNeighbors(v);
     for (auto [u, p] : set)
     {
+        if (u == v || partial.find(u) != partial.end())
+            continue;
         auto newProb = p * g.getEdgeProbability(u, v);
         if (neighbors.find(u) != neighbors.end() && newProb >= target)
         {
@@ -56,8 +66,8 @@ static CanSet_t genSet(const id_t v, double target, CanSet_t &set,
  * @param g
  * @return verticeSet_t
  */
-static verticeSet_t branch(verticeSet_t partial, double p, CanSet_t candidate,
-                           double tau, int lowerBound,
+static verticeSet_t branch(const verticeSet_t partial, double p,
+                           CanSet_t candidate, double tau, int lowerBound,
                            const vector<int> &colors, const UncertainGraph &g)
 {
     if (candidate.empty())
@@ -77,7 +87,7 @@ static verticeSet_t branch(verticeSet_t partial, double p, CanSet_t candidate,
         auto newPart = partial;
         newPart.insert(u);
         auto newProb = p * q;
-        auto newCand = genSet(u, tau / newProb, candidate, g);
+        auto newCand = genSet(u, tau / newProb, candidate, newPart, g);
         auto newMax =
             branch(newPart, newProb, newCand, tau, lowerBound, colors, g);
         if (newMax.size() > curMax.size())
@@ -89,10 +99,35 @@ static verticeSet_t branch(verticeSet_t partial, double p, CanSet_t candidate,
     return curMax;
 }
 
+verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
+                                      CanSet_t candidate)
+{
+    auto         start = candidate.front().vertex;
+    verticeSet_t cur{start};
+    candidate.erase(candidate.begin());
+
+    candidate    = genSet(start, tau, candidate, cur, g);
+    auto curProb = 1.0;
+    while (!candidate.empty())
+    {
+        std::sort(candidate.begin(), candidate.end(),
+                  [](CanSetEle a, CanSetEle b) { return a.prob > b.prob; });
+        auto it  = candidate.begin();
+        auto v   = it->vertex;
+        curProb *= it->prob;
+        cur.emplace(v);
+        candidate.erase(it);
+        candidate = genSet(v, tau / curProb, candidate, cur, g);
+    }
+    return cur;
+}
+
 verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
+    preStartTime = clock();
     g.toTopkTauCore(k, tau);
     auto degenOrder = getDegeneracyOrder(g, tau);
+    g.toDAG(degenOrder);
     auto colors     = getColor(g, degenOrder);
     auto colorOrder = argmax(colors);
 
@@ -105,17 +140,29 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         candidate.push_back({v, 1});
     }
 
+    HeurStartTime = clock();
+    auto h        = generateHeuristicSoltion(g, tau, candidate);
+    HeuristicSize = h.size();
+
     verticeSet_t maximumKTauClique{};
     auto         lowebound = k;
+    if (HeuristicSize >= k)
+    {
+        maximumKTauClique = h;
+        lowebound         = HeuristicSize;
+    }
+
+    BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)
     {
         auto u = it->vertex;
         it     = candidate.erase(it);
         if (colors[u] >= lowebound)
         {
-            auto curMaximumKTauClique =
-                branch({u}, 1, genSet(u, tau, candidate, g), tau, lowebound,
-                       colors, g);
+            verticeSet_t partial = {u};
+            auto         curMaximumKTauClique =
+                branch(partial, 1, genSet(u, tau, candidate, partial, g), tau,
+                       lowebound, colors, g);
             if (curMaximumKTauClique.size() > maximumKTauClique.size())
             {
                 maximumKTauClique = curMaximumKTauClique;
@@ -123,6 +170,7 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
             }
         }
     }
+    BBEndTime = clock();
     return maximumKTauClique;
 }
 } // namespace GraphNameSpace

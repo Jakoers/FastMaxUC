@@ -98,6 +98,8 @@ public:
         return edges[u].find(v) != edges[u].end();
     }
 
+    void toDAG(std::vector<id_t> &order);
+
 protected:
     Graph(verticeSet_t &&_vertices, edgeSet_t &&_edges,
           std::size_t _verticesSize, std::vector<int> &&_degree) :

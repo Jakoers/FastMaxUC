@@ -21,23 +21,26 @@ UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
     std::size_t edgesSize;
     is >> verticesSize >> edgesSize;
     verticeSet_t                     vertices;
-    edgeSet_t                        edges;
-    std::vector<std::vector<double>> proabilities;
-    std::vector<int>                 degree(verticesSize + 1);
-    edges.resize(verticesSize + 1);
-    proabilities.resize(verticesSize + 1);
-    for (auto &row : proabilities)
-    {
-        row.resize(verticesSize + 1);
-    }
+    edgeSet_t                        edges(verticesSize + 1);
+    std::vector<std::vector<double>> proabilities(
+        verticesSize + 1, std::vector<double>(verticesSize + 1));
+    std::vector<int> degree(verticesSize + 1);
+    // edges.resize(verticesSize + 1);
+    // proabilities.resize(verticesSize + 1);
+    // for (auto &row : proabilities)
+    // {
+    //     row.resize(verticesSize + 1);
+    // }
     for (std::size_t _ = 0; _ < edgesSize; _++)
     {
         id_t   u, v;
         double p;
         is >> u >> v >> p;
-        if(needGenProb)
+        if(u==v)
+            continue;
+        if (needGenProb)
         {
-            p = 1 - exp(-p/2.0);
+            p = 1 - exp(-p / 2.0);
         }
         edges[u].insert(v);
         edges[v].insert(u);
@@ -232,9 +235,10 @@ std::vector<int> &getColor(UncertainGraph    &g,
                            std::vector<id_t> &degeneracyOrder)
 {
     g.color                 = vector<int>(g.verticesSize + 1, 0);
-    std::vector<int> &color = g.color;
-    for (auto v : degeneracyOrder)
+    auto &color = g.color;
+    for (auto it = degeneracyOrder.crbegin();it!=degeneracyOrder.crend();++it)
     {
+        auto v = *it;
         unordered_set<int> curColor{};
         for (auto u : g.getVertexNeighbors(v))
         {
@@ -244,19 +248,8 @@ std::vector<int> &getColor(UncertainGraph    &g,
         }
 
         auto low  = 1;
-        auto high = g.degeneracy;
-        while (low < high)
-        {
-            auto mid = (low + high) >> 1;
-            if (curColor.find(mid) == curColor.end())
-            {
-                high = mid;
-            }
-            else
-            {
-                low = mid + 1;
-            }
-        }
+        while(curColor.find(low) != curColor.end())
+            low++;
         color[v] = low;
     }
     return color;

@@ -26,3 +26,7 @@ add_test(NAME test_readGraph COMMAND $<TARGET_FILE:test_readGraph> ${TEST_DIR}/g
 add_executable(test_inducedByVertices ${TEST_DIR}/inducedByVertices.cpp)
 target_link_libraries(test_inducedByVertices Graph)
 add_test(NAME test_inducedByVertices COMMAND $<TARGET_FILE:test_inducedByVertices> ${TEST_DIR}/graph1.txt)
+
+add_executable(test_toDAG ${TEST_DIR}/toDAG.cpp)
+target_link_libraries(test_toDAG Graph)
+add_test(NAME test_toDAG COMMAND $<TARGET_FILE:test_toDAG> ${TEST_DIR}/graph1.txt)
