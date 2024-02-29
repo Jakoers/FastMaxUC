@@ -12,6 +12,7 @@ include_directories(${PROJECT_SOURCE_DIR}/include ${PROJECT_SOURCE_DIR}/../Graph
 set(SOURCR_DIR ${PROJECT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
+set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
 add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp)
 target_link_libraries(UncertainGraph Graph m)
@@ -23,8 +24,8 @@ enable_testing()
 
 add_executable(test_readUGraph ${TEST_DIR}/readUGraph.cpp)
 target_link_libraries(test_readUGraph UncertainGraph)
-add_test(NAME test_readUGraph COMMAND $<TARGET_FILE:test_readUGraph> ${TEST_DIR}/graph1.txt)
+add_test(NAME test_readUGraph COMMAND $<TARGET_FILE:test_readUGraph> ${DATA_DIR}/graph1.txt)
 
 add_executable(test_topK ${TEST_DIR}/topK.cpp)
 target_link_libraries(test_topK UncertainGraph)
-add_test(NAME test_topK COMMAND $<TARGET_FILE:test_topK> ${TEST_DIR}/graph1.txt)
+add_test(NAME test_topK COMMAND $<TARGET_FILE:test_topK> ${DATA_DIR}/graph1.txt)
