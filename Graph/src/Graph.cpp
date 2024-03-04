@@ -33,12 +33,14 @@ Graph buildFromFile(std::istream &is)
 
 void Graph::toDAG(std::vector<id_t> &order)
 {
+    auto tempVertices = vertices;
     for (auto it = order.cbegin(); it != order.cend(); ++it)
     {
         auto &neighbours = getVertexNeighbors(*it);
+        tempVertices.erase(*it);
         for (auto jt = neighbours.begin(); jt != neighbours.end();)
         {
-            if (std::find(it, order.cend(), *jt) == order.cend())
+            if (tempVertices.find(*jt) == tempVertices.end())
             {
                 jt = neighbours.erase(jt);
             }

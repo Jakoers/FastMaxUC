@@ -36,7 +36,7 @@ UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
         id_t   u, v;
         double p;
         is >> u >> v >> p;
-        if(u==v)
+        if (u == v)
             continue;
         if (needGenProb)
         {
@@ -67,8 +67,8 @@ UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
  * @param tau
  * @return int
  */
-static inline int tau_degree(UncertainGraph &g, vector<bool> &deleted, id_t v,
-                             size_t k, double tau)
+static inline int tauDegreeAndDelete(UncertainGraph &g, vector<bool> &deleted,
+                                     id_t v, size_t k, double tau)
 {
     const auto &neighbours = g.getVertexNeighbors(v);
     if (neighbours.size() < k)
@@ -114,6 +114,38 @@ static inline int tau_degree(UncertainGraph &g, vector<bool> &deleted, id_t v,
     return count;
 }
 
+static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
+                            size_t k, double tau)
+{
+    const auto &neighbours = g.getVertexNeighbors(v);
+    if (neighbours.size() < k)
+        return {};
+
+    vector<id_t> curNeighbour{};
+    for (auto u : neighbours)
+    {
+        if (!deleted[u])
+            curNeighbour.push_back(u);
+    }
+    if (curNeighbour.size() < k)
+        return {};
+
+    sort(curNeighbour.begin(), curNeighbour.end(),
+         [&g, &v](id_t a, id_t b) -> bool
+         { return g.proabilities[v][a] > g.proabilities[v][b]; });
+    
+    auto count = 0;
+    auto p = 1.0;
+    for(auto u : curNeighbour)
+    {
+        p *= g.proabilities[v][u];
+        if(p < tau)
+            break;
+        count++;
+    }
+    return count;
+}
+
 static void deleteLowProbabilityEdges(UncertainGraph &g, id_t v,
                                       std::vector<id_t> &d, size_t k,
                                       double eta)
@@ -147,7 +179,7 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
 
     for (auto v : vertices)
     {
-        auto d = tau_degree(*this, deleted, v, k, eta);
+        auto d = tauDegreeAndDelete(*this, deleted, v, k, eta);
         if (d < k)
         {
             deleted[v] = true;
@@ -165,7 +197,7 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
         {
             if (deleted[u])
                 continue;
-            auto d = tau_degree(*this, deleted, u, k, eta);
+            auto d = tauDegreeAndDelete(*this, deleted, u, k, eta);
             if (d < k)
             {
                 deleted[u] = true;
@@ -187,9 +219,9 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
 
 vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
 {
-    vector<unordered_set<id_t>> decompsitionOrder(g.degeneracy + 1);
-    auto                        tempDegree = g.topk_tau_core_degree;
-    vector<bool>                deleted(g.verticesSize + 1, true);
+    vector<verticeSet_t> decompsitionOrder(g.degeneracy + 1);
+    auto                 tempDegree = g.topk_tau_core_degree;
+    vector<bool>         deleted(g.verticesSize + 1, true);
     for (auto v : g.vertices)
     {
         auto d = g.topk_tau_core_degree[v];
@@ -216,7 +248,7 @@ vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
         {
             if (deleted[u])
                 continue;
-            auto  newDegree = tau_degree(g, deleted, u, 1, tau);
+            auto  newDegree = tauDegree(g, deleted, u, 1, tau);
             auto &d         = tempDegree[u];
             if (newDegree != d)
             {
@@ -234,11 +266,12 @@ vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
 std::vector<int> &getColor(UncertainGraph    &g,
                            std::vector<id_t> &degeneracyOrder)
 {
-    g.color                 = vector<int>(g.verticesSize + 1, 0);
+    g.color     = vector<int>(g.verticesSize + 1, 0);
     auto &color = g.color;
-    for (auto it = degeneracyOrder.crbegin();it!=degeneracyOrder.crend();++it)
+    for (auto it = degeneracyOrder.crbegin(); it != degeneracyOrder.crend();
+         ++it)
     {
-        auto v = *it;
+        auto               v = *it;
         unordered_set<int> curColor{};
         for (auto u : g.getVertexNeighbors(v))
         {
@@ -247,8 +280,8 @@ std::vector<int> &getColor(UncertainGraph    &g,
             curColor.insert(color[u]);
         }
 
-        auto low  = 1;
-        while(curColor.find(low) != curColor.end())
+        auto low = 1;
+        while (curColor.find(low) != curColor.end())
             low++;
         color[v] = low;
     }

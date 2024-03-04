@@ -48,7 +48,12 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto   f      = fstream(argv[1], std::ios::in);
+    auto f = fstream(argv[1], std::ios::in);
+    if (!f.good())
+    {
+        std::cerr << "Could not open file: " << argv[1] << std::endl;
+        return -1;
+    }
     int    k      = atoi(argv[2]);
     double tau    = atof(argv[3]);
     auto   g      = buildFromFile_uncertain(f);
@@ -62,19 +67,32 @@ int main(int argc, char *argv[])
         cout << "wrong answer!\n";
     }
 
-    cout << "clique found:";
+    cout << "clique found:\t";
     for (auto v : clique)
     {
-        cout << v << " ";
+        cout << v << "\t";
     }
-    cout << "\nPreprocessing :"
-         << (HeurStartTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "Heuristic :"
+
+    // cout << "\nclique colors:\t";
+    // for (auto v : clique)
+    //     cout << g.color[v] << "\t";
+
+    cout << "\nkTauCore:\t"
+         << (degenStartTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "degenerate:\t"
+         << (DAGStartTime - degenStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "changedtoDAG:\t"
+         << (colorStartTime - DAGStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "coloring:\t"
+         << (HeurStartTime - colorStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "Heuristic:\t"
          << (BBStartTime - HeurStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "BB :" << (BBEndTime - BBStartTime) * 1.0 / CLOCKS_PER_SEC
-         << "s.\n";
+    cout << "Branch&Bound:\t"
+         << (BBEndTime - BBStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "total time:\t"
+         << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "Heuristic Size:" << HeuristicSize
-         << " Final Size:" << clique.size() << endl;
+         << ", Final Size:" << clique.size() << endl;
 
     return 0;
 }

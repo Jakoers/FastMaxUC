@@ -12,8 +12,10 @@ using std::copy_if;
 
 namespace GraphNameSpace
 {
-
 std::clock_t preStartTime;
+std::clock_t degenStartTime;
+std::clock_t DAGStartTime;
+std::clock_t colorStartTime;
 std::clock_t HeurStartTime;
 std::clock_t BBStartTime;
 std::clock_t BBEndTime;
@@ -99,35 +101,56 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
     return curMax;
 }
 
-verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
-                                      CanSet_t candidate)
+static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
+                                             CanSet_t candidate)
 {
-    auto         start = candidate.front().vertex;
-    verticeSet_t cur{start};
-    candidate.erase(candidate.begin());
+    auto         maxColor = g.color[candidate.front().vertex];
+    verticeSet_t heuristicSoltion;
 
-    candidate    = genSet(start, tau, candidate, cur, g);
-    auto curProb = 1.0;
-    while (!candidate.empty())
+    while (g.color[candidate.front().vertex] == maxColor &&
+           heuristicSoltion.size() < maxColor)
     {
-        std::sort(candidate.begin(), candidate.end(),
-                  [](CanSetEle a, CanSetEle b) { return a.prob > b.prob; });
-        auto it  = candidate.begin();
-        auto v   = it->vertex;
-        curProb *= it->prob;
-        cur.emplace(v);
-        candidate.erase(it);
-        candidate = genSet(v, tau / curProb, candidate, cur, g);
+        auto         start = candidate.front().vertex;
+        verticeSet_t cur{start};
+        candidate.erase(candidate.begin());
+
+        auto newCandidate = genSet(start, tau, candidate, cur, g);
+        auto curProb      = 1.0;
+        while (!newCandidate.empty())
+        {
+            std::sort(newCandidate.begin(), newCandidate.end(),
+                      [&g](CanSetEle a, CanSetEle b)
+                      {
+                          return a.prob != b.prob
+                                     ? a.prob > b.prob
+                                     : g.color[a.vertex] > g.color[b.vertex];
+                      });
+            auto it  = newCandidate.begin();
+            auto v   = it->vertex;
+            curProb *= it->prob;
+            cur.emplace(v);
+            newCandidate.erase(it);
+            newCandidate = genSet(v, tau / curProb, newCandidate, cur, g);
+        }
+
+        if (cur.size() > heuristicSoltion.size())
+        {
+            heuristicSoltion = std::move(cur);
+        }
     }
-    return cur;
+    return heuristicSoltion;
 }
 
 verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
     preStartTime = clock();
+
     g.toTopkTauCore(k, tau);
+    degenStartTime  = clock();
     auto degenOrder = getDegeneracyOrder(g, tau);
+    DAGStartTime    = clock();
     g.toDAG(degenOrder);
+    colorStartTime  = clock();
     auto colors     = getColor(g, degenOrder);
     auto colorOrder = argmax(colors);
 
@@ -142,11 +165,24 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 
     HeurStartTime = clock();
     auto h        = generateHeuristicSoltion(g, tau, candidate);
+
+    if (false)
+    {
+        using std::cout;
+        cout << "heuristic solution:\t";
+        for (auto v : h)
+            cout << v << "\t";
+        cout << "\nheuristic colors:\t";
+        for (auto v : h)
+            cout << g.color[v] << "\t";
+        cout << "\n";
+    }
+
     HeuristicSize = h.size();
 
     verticeSet_t maximumKTauClique{};
-    auto         lowebound = k;
-    if (HeuristicSize >= k)
+    auto         lowebound = k - 1;
+    if (HeuristicSize >= lowebound)
     {
         maximumKTauClique = h;
         lowebound         = HeuristicSize;
