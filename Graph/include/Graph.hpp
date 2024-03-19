@@ -98,6 +98,15 @@ public:
         return edges[u].find(v) != edges[u].end();
     }
 
+    verticeSet_t commonNeighbours(id_t u, id_t v)
+    {
+        verticeSet_t common;
+        for(auto u: edges[u])
+            if(edges[v].find(u) != edges[v].end())
+                common.insert(u);
+        return common;
+    }
+
     void toDAG(std::vector<id_t> &order);
 
 protected:
