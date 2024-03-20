@@ -16,7 +16,7 @@ int main(int argc,char *argv[])
         return -1;
     auto f= fstream(argv[1],std::ios::in);
     auto g = buildFromFile(f);
-    vector<id_t> order{2,1,3,4,5,6,7,8};
+    vector<GraphNameSpace::id_t> order{2,1,3,4,5,6,7,8};
     g.toDAG(order);
     assert(g.getVertexDegree(1)==3);
     assert(g.getVertexDegree(2)==3);
