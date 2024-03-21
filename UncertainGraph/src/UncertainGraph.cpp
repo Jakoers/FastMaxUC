@@ -20,17 +20,13 @@ UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
     std::size_t verticesSize;
     std::size_t edgesSize;
     is >> verticesSize >> edgesSize;
-    verticeSet_t                     vertices;
+    verticeSet_t vertices;
+    vertices.reserve(verticesSize);
     edgeSet_t                        edges(verticesSize + 1);
     std::vector<std::vector<double>> proabilities(
         verticesSize + 1, std::vector<double>(verticesSize + 1));
     std::vector<int> degree(verticesSize + 1);
-    // edges.resize(verticesSize + 1);
-    // proabilities.resize(verticesSize + 1);
-    // for (auto &row : proabilities)
-    // {
-    //     row.resize(verticesSize + 1);
-    // }
+
     for (std::size_t _ = 0; _ < edgesSize; _++)
     {
         id_t   u, v;
@@ -42,6 +38,41 @@ UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
         {
             p = 1 - exp(-p / 2.0);
         }
+        edges[u].insert(v);
+        edges[v].insert(u);
+        proabilities[u][v] = p;
+        proabilities[v][u] = p;
+        ++degree[v];
+        ++degree[u];
+    }
+    for (id_t i = 1; i <= verticesSize; i++)
+    {
+        vertices.insert(i);
+    }
+    return UncertainGraph(std::move(vertices), std::move(edges), verticesSize,
+                          std::move(degree), std::move(proabilities));
+}
+
+UncertainGraph buildFromFile_uncertain(FILE *f)
+{
+    std::size_t verticesSize;
+    std::size_t edgesSize;
+    fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
+    verticeSet_t vertices;
+    vertices.reserve(verticesSize);
+    edgeSet_t                        edges(verticesSize + 1);
+    std::vector<std::vector<double>> proabilities(
+        verticesSize + 1, std::vector<double>(verticesSize + 1));
+    std::vector<int> degree(verticesSize + 1);
+
+    for (std::size_t _ = 0; _ < edgesSize; _++)
+    {
+        id_t   u, v;
+        double p;
+        fscanf(f,"%zu %zu %lf", &u, &v, &p);
+        if (u == v)
+            continue;
+
         edges[u].insert(v);
         edges[v].insert(u);
         proabilities[u][v] = p;
@@ -133,13 +164,13 @@ static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
     sort(curNeighbour.begin(), curNeighbour.end(),
          [&g, &v](id_t a, id_t b) -> bool
          { return g.proabilities[v][a] > g.proabilities[v][b]; });
-    
+
     auto count = 0;
-    auto p = 1.0;
-    for(auto u : curNeighbour)
+    auto p     = 1.0;
+    for (auto u : curNeighbour)
     {
         p *= g.proabilities[v][u];
-        if(p < tau)
+        if (p < tau)
             break;
         count++;
     }

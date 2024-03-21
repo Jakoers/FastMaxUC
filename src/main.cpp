@@ -48,17 +48,21 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto f = fstream(argv[1], std::ios::in);
-    if (!f.good())
+    // auto f = fstream(argv[1], std::ios::in);
+    auto f = fopen64(argv[1], "r");
+    // if (!f.good())
+    if (f == NULL)
     {
         std::cerr << "Could not open file: " << argv[1] << std::endl;
         return -1;
     }
-    int    k      = atoi(argv[2]);
-    double tau    = atof(argv[3]);
-    auto   g      = buildFromFile_uncertain(f);
-    auto   n      = g.vertices.size();
-    auto   clique = searchMaximumKTauClique(g, k, tau);
+    int    k         = atoi(argv[2]);
+    double tau       = atof(argv[3]);
+    auto   readBegin = clock();
+    auto   g         = buildFromFile_uncertain(f);
+    auto   readEnd   = clock();
+    auto   n         = g.vertices.size();
+    auto   clique    = searchMaximumKTauClique(g, k, tau);
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
@@ -73,12 +77,15 @@ int main(int argc, char *argv[])
     {
         cout << v << "\t";
     }
+    cout << "\n";
 
     // cout << "\nclique colors:\t";
     // for (auto v : clique)
     //     cout << g.color[v] << "\t";
 
-    cout << "\nkTauCore:\t"
+    cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC
+         << "s.\n";
+    cout << "kTauCore:\t"
          << (degenStartTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "degenerate:\t"
          << (DAGStartTime - degenStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";

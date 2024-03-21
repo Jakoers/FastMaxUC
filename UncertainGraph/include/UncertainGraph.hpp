@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <vector>
 #include <istream>
+#include <cstdio>
 
 #include <set>
 #include <queue>
@@ -17,7 +18,9 @@ namespace GraphNameSpace
 {
 class UncertainGraph : public Graph
 {
-    friend UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb);
+    friend UncertainGraph buildFromFile_uncertain(std::istream &is,
+                                                  bool          needGenProb);
+    friend UncertainGraph buildFromFile_uncertain(FILE *f);
     using proabilities_t = std::vector<std::vector<double>>;
 
 public:
@@ -32,7 +35,8 @@ public:
     }
 
     UncertainGraph(const UncertainGraph &rhs) :
-        Graph(rhs), proabilities(rhs.proabilities),topk_tau_core_degree(rhs.topk_tau_core_degree)
+        Graph(rhs), proabilities(rhs.proabilities),
+        topk_tau_core_degree(rhs.topk_tau_core_degree)
     {
     }
 
@@ -99,6 +103,7 @@ protected:
 
 UncertainGraph buildFromFile_uncertain(std::istream &is,
                                        bool          needGenProb = false);
+UncertainGraph buildFromFile_uncertain(FILE *f);
 
 /**
  * @brief Get the Degeneracy Order object
