@@ -57,7 +57,9 @@ UncertainGraph buildFromFile_uncertain(FILE *f)
 {
     std::size_t verticesSize;
     std::size_t edgesSize;
-    fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
+    auto readCount = fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
+    if(readCount!=2)
+        return UncertainGraph(0);
     verticeSet_t vertices;
     vertices.reserve(verticesSize);
     edgeSet_t                        edges(verticesSize + 1);
@@ -69,7 +71,9 @@ UncertainGraph buildFromFile_uncertain(FILE *f)
     {
         id_t   u, v;
         double p;
-        fscanf(f,"%zu %zu %lf", &u, &v, &p);
+        readCount = fscanf(f,"%zu %zu %lf", &u, &v, &p);
+        if(readCount!=3)
+            continue;
         if (u == v)
             continue;
 
@@ -145,12 +149,9 @@ static inline int tauDegreeAndDelete(UncertainGraph &g, vector<bool> &deleted,
     return count;
 }
 
-static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
-                            size_t k, double tau)
+static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,double tau)
 {
     const auto &neighbours = g.getVertexNeighbors(v);
-    if (neighbours.size() < k)
-        return {};
 
     vector<id_t> curNeighbour{};
     for (auto u : neighbours)
@@ -158,8 +159,6 @@ static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
         if (!deleted[u])
             curNeighbour.push_back(u);
     }
-    if (curNeighbour.size() < k)
-        return {};
 
     sort(curNeighbour.begin(), curNeighbour.end(),
          [&g, &v](id_t a, id_t b) -> bool
@@ -210,7 +209,7 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
 
     for (auto v : vertices)
     {
-        auto d = tauDegreeAndDelete(*this, deleted, v, k, eta);
+        auto d = tauDegree(*this, deleted, v,  eta);
         if (d < k)
         {
             deleted[v] = true;
@@ -228,7 +227,7 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
         {
             if (deleted[u])
                 continue;
-            auto d = tauDegreeAndDelete(*this, deleted, u, k, eta);
+            auto d = tauDegree(*this, deleted, u, eta);
             if (d < k)
             {
                 deleted[u] = true;
@@ -279,7 +278,7 @@ vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
         {
             if (deleted[u])
                 continue;
-            auto  newDegree = tauDegree(g, deleted, u, 1, tau);
+            auto  newDegree = tauDegree(g, deleted, u, tau);
             auto &d         = tempDegree[u];
             if (newDegree != d)
             {

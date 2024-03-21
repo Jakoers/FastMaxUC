@@ -75,14 +75,14 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
 {
     if (candidate.empty())
     {
-        return lowerBound <= 0 ? partial : verticeSet_t{};
+        return partial.size()>=lowerBound ? partial : verticeSet_t{};
     }
 
-    --lowerBound;
+    auto requestLB=lowerBound-partial.size();
     verticeSet_t curMax = verticeSet_t{};
     for (auto [u, q] : candidate)
     {
-        if (colors[u] < lowerBound || p * q < tau)
+        if (colors[u] < requestLB || p * q < tau)
         {
             continue;
         }
