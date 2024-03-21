@@ -57,6 +57,7 @@ int main(int argc, char *argv[])
     int    k      = atoi(argv[2]);
     double tau    = atof(argv[3]);
     auto   g      = buildFromFile_uncertain(f);
+    auto   n      = g.vertices.size();
     auto   clique = searchMaximumKTauClique(g, k, tau);
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
@@ -89,10 +90,13 @@ int main(int argc, char *argv[])
          << (BBStartTime - HeurStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "Branch&Bound:\t"
          << (BBEndTime - BBStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "total time:\t"
-         << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "total time:\t" << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC
+         << "s.\n";
     cout << "Heuristic Size:" << HeuristicSize
-         << ", Final Size:" << clique.size() << endl;
+         << ", Final Size:" << clique.size() << "\n";
+    cout << "vertices size before reduction:" << n << "\n";
+    cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
+    cout << endl;
 
     return 0;
 }

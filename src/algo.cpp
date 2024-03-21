@@ -20,6 +20,7 @@ std::clock_t HeurStartTime;
 std::clock_t BBStartTime;
 std::clock_t BBEndTime;
 size_t       HeuristicSize;
+size_t verticeSize_reduced;
 
 struct CanSetEle
 {
@@ -146,6 +147,7 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     preStartTime = clock();
 
     g.toTopkTauCore(k, tau);
+    verticeSize_reduced = g.vertices.size();
     degenStartTime  = clock();
     auto degenOrder = getDegeneracyOrder(g, tau);
     DAGStartTime    = clock();

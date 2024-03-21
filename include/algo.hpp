@@ -16,4 +16,6 @@ extern std::clock_t BBEndTime;
 
 extern size_t HeuristicSize;
 
+extern size_t verticeSize_reduced;
+
 } // namespace GraphNameSpace
