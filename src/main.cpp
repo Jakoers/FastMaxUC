@@ -48,21 +48,23 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    // auto f = fstream(argv[1], std::ios::in);
-    auto f = fopen64(argv[1], "r");
-    // if (!f.good())
+    auto f = fopen(argv[1], "r");
     if (f == NULL)
     {
         std::cerr << "Could not open file: " << argv[1] << std::endl;
         return -1;
     }
-    int    k         = atoi(argv[2]);
-    double tau       = atof(argv[3]);
-    auto   readBegin = clock();
-    auto   g         = buildFromFile_uncertain(f);
-    auto   readEnd   = clock();
-    auto   n         = g.vertices.size();
-    auto   clique    = searchMaximumKTauClique(g, k, tau);
+
+    auto readBegin = clock();
+    auto g         = buildFromFile_uncertain(f);
+    auto readEnd   = clock();
+    fclose(f);
+
+    int    k   = atoi(argv[2]);
+    double tau = atof(argv[3]);
+
+    auto n      = g.vertices.size();
+    auto clique = searchMaximumKTauClique(g, k, tau);
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
