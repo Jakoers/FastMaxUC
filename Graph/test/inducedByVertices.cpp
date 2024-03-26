@@ -9,19 +9,6 @@ using namespace GraphNameSpace;
 using std::fstream;
 using std::unordered_set;
 
-static bool unordered_set_compare(verticeSet_t s1, verticeSet_t s2)
-{
-    if (s1.size() != s2.size())
-        return false;
-
-    for (auto i : s1)
-    {
-        if (s2.find(i) == s2.end())
-            return false;
-    }
-    return true;
-}
-
 int main(int argc, char *argv[])
 {
     if (argc == 1)
@@ -29,7 +16,6 @@ int main(int argc, char *argv[])
     auto f = fstream(argv[1], std::ios::in);
     auto g = buildFromFile(f);
     g.induceByVertices({4, 5, 6, 7, 8});
-    assert(unordered_set_compare(g.getVertexNeighbors(8), {4, 5, 6, 7}));
-
+    assert(auto_compare(g.getVertexNeighbors(8), {4, 5, 6, 7}));
     return 0;
 }

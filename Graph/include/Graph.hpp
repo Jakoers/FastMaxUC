@@ -101,8 +101,8 @@ public:
     verticeSet_t commonNeighbours(id_t u, id_t v)
     {
         verticeSet_t common;
-        for(auto u: edges[u])
-            if(edges[v].find(u) != edges[v].end())
+        for (auto u : edges[u])
+            if (edges[v].find(u) != edges[v].end())
                 common.insert(u);
         return common;
     }
@@ -120,3 +120,12 @@ protected:
 
 Graph buildFromFile(std::istream &is);
 }; // namespace GraphNameSpace
+
+#include <iostream>
+
+template <typename T>
+bool auto_compare(T c1, std::initializer_list<GraphNameSpace::id_t> c2)
+{
+    T t{c2};
+    return c1 == t;
+}
