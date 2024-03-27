@@ -112,8 +112,8 @@ public:
 protected:
     Graph(verticeSet_t &&_vertices, edgeSet_t &&_edges,
           std::size_t _verticesSize, std::vector<int> &&_degree) :
-        vertices(_vertices),
-        edges(_edges), verticesSize(_verticesSize), degree(_degree)
+        vertices(_vertices), edges(_edges), verticesSize(_verticesSize),
+        degree(_degree)
     {
     }
 };
@@ -121,11 +121,12 @@ protected:
 Graph buildFromFile(std::istream &is);
 }; // namespace GraphNameSpace
 
-#include <iostream>
-
 template <typename T>
-bool auto_compare(T c1, std::initializer_list<GraphNameSpace::id_t> c2)
+bool auto_compare(T container, std::initializer_list<typename T::value_type> initlist)
+    requires requires(T a, std::initializer_list<typename T::value_type> il) {
+        { T(il) } -> std::same_as<T>;
+    }
 {
-    T t{c2};
-    return c1 == t;
+    T t(initlist);
+    return container == t;
 }
