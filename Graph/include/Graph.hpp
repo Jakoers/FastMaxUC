@@ -121,8 +121,6 @@ protected:
 Graph buildFromFile(std::istream &is);
 }; // namespace GraphNameSpace
 
-#include <iostream>
-
 template <typename T>
 bool auto_compare(T c1, std::initializer_list<GraphNameSpace::id_t> c2)
 {

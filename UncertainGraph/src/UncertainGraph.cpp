@@ -57,8 +57,8 @@ UncertainGraph buildFromFile_uncertain(FILE *f)
 {
     std::size_t verticesSize;
     std::size_t edgesSize;
-    auto readCount = fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
-    if(readCount!=2)
+    auto        readCount = fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
+    if (readCount != 2)
         return UncertainGraph(0);
     verticeSet_t vertices;
     vertices.reserve(verticesSize);
@@ -71,8 +71,8 @@ UncertainGraph buildFromFile_uncertain(FILE *f)
     {
         id_t   u, v;
         double p;
-        readCount = fscanf(f,"%zu %zu %lf", &u, &v, &p);
-        if(readCount!=3)
+        readCount = fscanf(f, "%zu %zu %lf", &u, &v, &p);
+        if (readCount != 3)
             continue;
         if (u == v)
             continue;
@@ -149,7 +149,8 @@ static inline int tauDegreeAndDelete(UncertainGraph &g, vector<bool> &deleted,
     return count;
 }
 
-static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,double tau)
+static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
+                            double tau)
 {
     const auto &neighbours = g.getVertexNeighbors(v);
 
@@ -209,7 +210,7 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
 
     for (auto v : vertices)
     {
-        auto d = tauDegree(*this, deleted, v,  eta);
+        auto d = tauDegree(*this, deleted, v, eta);
         if (d < k)
         {
             deleted[v] = true;
@@ -249,43 +250,53 @@ UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
 
 vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
 {
-    vector<verticeSet_t> decompsitionOrder(g.degeneracy + 1);
+    vector<vector<id_t>> decompsitionOrder(g.degeneracy + 1);
+    vector<id_t>         position(g.verticesSize + 1);
     auto                 tempDegree = g.topk_tau_core_degree;
     vector<bool>         deleted(g.verticesSize + 1, true);
+    g.topk_tau_core_number.resize(g.verticesSize + 1);
     for (auto v : g.vertices)
     {
-        auto d = g.topk_tau_core_degree[v];
-        decompsitionOrder[d].insert(v);
+        auto d     = g.topk_tau_core_degree[v];
+        position[v] = decompsitionOrder[d].size();
+        decompsitionOrder[d].emplace_back(v);
         if (d > 0)
             deleted[v] = false;
     }
 
     vector<id_t> degeneracyOrder{};
-    int          minDegree = 1;
-    while (minDegree <= g.degeneracy)
+    int          core_num = 1;
+    while (core_num <= g.degeneracy)
     {
-        if (decompsitionOrder[minDegree].empty())
+        if (decompsitionOrder[core_num].empty())
         {
-            ++minDegree;
+            ++core_num;
             continue;
         }
-        auto v = *decompsitionOrder[minDegree].begin();
-        degeneracyOrder.push_back(v);
-        decompsitionOrder[minDegree].erase(v);
+        auto v = decompsitionOrder[core_num].back();
+        degeneracyOrder.emplace_back(v);
+        g.topk_tau_core_number[v] = core_num;
+        decompsitionOrder[core_num].pop_back();
         deleted[v]    = true;
         tempDegree[v] = -1;
         for (auto u : g.getVertexNeighbors(v))
         {
             if (deleted[u])
                 continue;
-            auto  newDegree = tauDegree(g, deleted, u, tau);
+            auto  newDegree = std::max(core_num, tauDegree(g, deleted, u, tau));
             auto &d         = tempDegree[u];
             if (newDegree != d)
             {
-                decompsitionOrder[d].erase(u);
-                decompsitionOrder[newDegree].insert(u);
-                d         = newDegree;
-                minDegree = min(minDegree, d);
+                auto w = decompsitionOrder[d].back();
+                position[w]=position[u];
+                std::swap(
+                    decompsitionOrder[d][position[u]],
+                    decompsitionOrder[d][decompsitionOrder[d].size() - 1]);
+                decompsitionOrder[d].pop_back();
+                position[u] = decompsitionOrder[newDegree].size();
+                decompsitionOrder[newDegree].emplace_back(u);
+                d        = newDegree;
+                // core_num = min(core_num, d);
             }
         }
     }

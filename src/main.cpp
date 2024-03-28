@@ -79,9 +79,20 @@ int main(int argc, char *argv[])
     }
     cout << "\n";
 
-    // cout << "\nclique colors:\t";
-    // for (auto v : clique)
-    //     cout << g.color[v] << "\t";
+    cout << "clique colors:\t";
+    for (auto v : clique)
+        cout << g.color[v] << "\t";
+    cout << "\n";
+
+    cout << "core numbers:\t";
+    for (auto v : clique)
+        cout << g.topk_tau_core_number[v] << "\t";
+    cout << "\n";
+
+    cout << "tau degrees:\t";
+    for (auto v : clique)
+        cout << g.topk_tau_core_degree[v] << "\t";
+    cout << "\n";
 
     cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC
          << "s.\n";
