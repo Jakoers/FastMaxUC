@@ -26,6 +26,7 @@ class UncertainGraph : public Graph
 public:
     proabilities_t   proabilities;
     std::vector<int> topk_tau_core_degree;
+    std::vector<int> topk_tau_core_number;
 
     UncertainGraph(std::size_t const _VerticesSize) : Graph(_VerticesSize)
     {

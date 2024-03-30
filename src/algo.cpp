@@ -20,7 +20,7 @@ std::clock_t HeurStartTime;
 std::clock_t BBStartTime;
 std::clock_t BBEndTime;
 size_t       HeuristicSize;
-size_t verticeSize_reduced;
+size_t       verticeSize_reduced;
 
 struct CanSetEle
 {
@@ -75,14 +75,15 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
 {
     if (candidate.empty())
     {
-        return partial.size()>=lowerBound ? partial : verticeSet_t{};
+        return partial.size() >= lowerBound ? partial : verticeSet_t{};
     }
 
-    auto requestLB=lowerBound-partial.size();
-    verticeSet_t curMax = verticeSet_t{};
+    auto         requestLB = lowerBound - partial.size();
+    verticeSet_t curMax    = verticeSet_t{};
     for (auto [u, q] : candidate)
     {
-        if (colors[u] < requestLB || p * q < tau)
+        if (std::min(g.topk_tau_core_number[u] + 1, colors[u]) < requestLB ||
+            p * q < tau)
         {
             continue;
         }
@@ -119,13 +120,17 @@ static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
         auto curProb      = 1.0;
         while (!newCandidate.empty())
         {
-            std::sort(newCandidate.begin(), newCandidate.end(),
-                      [&g](CanSetEle a, CanSetEle b)
-                      {
-                          return a.prob != b.prob
-                                     ? a.prob > b.prob
-                                     : g.color[a.vertex] > g.color[b.vertex];
-                      });
+            std::sort(
+                newCandidate.begin(), newCandidate.end(),
+                [&g](CanSetEle a, CanSetEle b)
+                {
+                    return a.prob != b.prob
+                               ? a.prob > b.prob
+                               : std::min(g.topk_tau_core_number[a.vertex],
+                                          g.color[a.vertex]) >
+                                     std::min(g.topk_tau_core_number[b.vertex],
+                                              g.color[b.vertex]);
+                });
             auto it  = newCandidate.begin();
             auto v   = it->vertex;
             curProb *= it->prob;
@@ -148,9 +153,9 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 
     g.toTopkTauCore(k, tau);
     verticeSize_reduced = g.vertices.size();
-    degenStartTime  = clock();
-    auto degenOrder = getDegeneracyOrder(g, tau);
-    DAGStartTime    = clock();
+    degenStartTime      = clock();
+    auto degenOrder     = getDegeneracyOrder(g, tau);
+    DAGStartTime        = clock();
     g.toDAG(degenOrder);
     colorStartTime  = clock();
     auto colors     = getColor(g, degenOrder);
