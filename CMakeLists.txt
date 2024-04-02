@@ -3,15 +3,13 @@ cmake_minimum_required(VERSION 3.22)
 project(MaximumkTauClique)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
-set(CMAKE_CXX_FLAGS "-O3 -Wall -Wextra")
+# set(CMAKE_CXX_FLAGS "-O3")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
 add_subdirectory(UncertainGraph)
-
 include_directories(${PROJECT_SOURCE_DIR}/include
-    ${PROJECT_SOURCE_DIR}/UncertainGraph/include
-    ${PROJECT_SOURCE_DIR}/Graph/include)
+    ${PROJECT_SOURCE_DIR}/UncertainGraph/include)
 
 # add_subdirectory(Graph)
 set(SOURCR_DIR ${PROJECT_SOURCE_DIR}/src)

@@ -2,11 +2,12 @@
 
 // #include <algorithm>
 #include "utils.hpp"
+#include <unordered_set>
 
-using std::vector;
-using std::unordered_set;
-using std::pair;
 using std::copy_if;
+using std::pair;
+using std::unordered_set;
+using std::vector;
 
 #include <iostream>
 
@@ -24,11 +25,12 @@ size_t       verticeSize_reduced;
 
 struct CanSetEle
 {
-    id_t   vertex;
+    int    vertex;
     double prob;
 };
 
-using CanSet_t = vector<CanSetEle>;
+using CanSet_t     = std::vector<CanSetEle>;
+using verticeSet_t = std::unordered_set<int>;
 
 /**
  * @brief
@@ -36,22 +38,26 @@ using CanSet_t = vector<CanSetEle>;
  * @param v 新加入的点
  * @param target 最小的概率
  * @param set 原可选集
+ * @param partial 已选集
  * @param g
  * @return CanSet_t
  */
-static CanSet_t genSet(const id_t v, double target, CanSet_t &set,
+static CanSet_t genSet(const int v, double target, CanSet_t &set,
                        const verticeSet_t &partial, const UncertainGraph &g)
 {
-    CanSet_t    newSet;
-    const auto &neighbors = g.getVertexNeighbors(v);
+    CanSet_t newSet;
     for (auto [u, p] : set)
     {
         if (u == v || partial.find(u) != partial.end())
             continue;
-        auto newProb = p * g.getEdgeProbability(u, v);
-        if (neighbors.find(u) != neighbors.end() && newProb >= target)
+        const auto it = g.isNeighbor(v, u);
+        if (it != g.edges[v].end())
         {
-            newSet.push_back({u, newProb});
+            auto newProb = p * it->p;
+            if (newProb >= target)
+            {
+                newSet.push_back({u, newProb});
+            }
         }
     }
     return newSet;
@@ -82,7 +88,7 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
     verticeSet_t curMax    = verticeSet_t{};
     for (auto [u, q] : candidate)
     {
-        if (std::min(g.topk_tau_core_number[u] + 1, colors[u]) < requestLB ||
+        if (std::min(g.topkCoreNumber[u] + 1, colors[u]) < requestLB ||
             p * q < tau)
         {
             continue;
@@ -120,17 +126,16 @@ static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
         auto curProb      = 1.0;
         while (!newCandidate.empty())
         {
-            std::sort(
-                newCandidate.begin(), newCandidate.end(),
-                [&g](CanSetEle a, CanSetEle b)
-                {
-                    return a.prob != b.prob
-                               ? a.prob > b.prob
-                               : std::min(g.topk_tau_core_number[a.vertex],
-                                          g.color[a.vertex]) >
-                                     std::min(g.topk_tau_core_number[b.vertex],
-                                              g.color[b.vertex]);
-                });
+            std::sort(newCandidate.begin(), newCandidate.end(),
+                      [&g](CanSetEle a, CanSetEle b)
+                      {
+                          return a.prob != b.prob
+                                     ? a.prob > b.prob
+                                     : std::min(g.topkCoreNumber[a.vertex],
+                                                g.color[a.vertex]) >
+                                           std::min(g.topkCoreNumber[b.vertex],
+                                                    g.color[b.vertex]);
+                      });
             auto it  = newCandidate.begin();
             auto v   = it->vertex;
             curProb *= it->prob;
@@ -147,19 +152,23 @@ static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
     return heuristicSoltion;
 }
 
-verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
+vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
     preStartTime = clock();
 
-    g.toTopkTauCore(k, tau);
-    verticeSize_reduced = g.vertices.size();
+    auto vertices = g.topKTauCore(k, tau);
+    std::cout << "core" << std::endl;
+    verticeSize_reduced = vertices.size();
     degenStartTime      = clock();
-    auto degenOrder     = getDegeneracyOrder(g, tau);
-    DAGStartTime        = clock();
-    g.toDAG(degenOrder);
-    colorStartTime  = clock();
-    auto colors     = getColor(g, degenOrder);
-    auto colorOrder = argmax(colors);
+    auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
+    std::cout << "degenOrder size: " << degenOrder.size() << std::endl;
+    DAGStartTime = clock();
+    // g.toDAG(degenOrder);
+    colorStartTime = clock();
+    // auto colors     = getColor(g, degenOrder);
+    g.coloring(degenOrder);
+    auto colorOrder = argmax(g.color);
+    // std::cout << "colored" << std::endl;
 
     // TODO: 兼容编号从0开始的情况
     colorOrder.pop_back(); // 删除零号元素
@@ -167,11 +176,12 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     CanSet_t candidate{};
     for (auto v : colorOrder)
     {
-        candidate.push_back({v, 1});
+        candidate.emplace_back(v, 1);
     }
 
     HeurStartTime = clock();
     auto h        = generateHeuristicSoltion(g, tau, candidate);
+    // std::cout << "heuristic solution size: " << h.size() << std::endl;
 
     if (false)
     {
@@ -192,7 +202,7 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     if (HeuristicSize >= lowebound)
     {
         maximumKTauClique = h;
-        lowebound         = HeuristicSize;
+        lowebound         = HeuristicSize + 1;
     }
 
     BBStartTime = clock();
@@ -200,12 +210,12 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         auto u = it->vertex;
         it     = candidate.erase(it);
-        if (colors[u] >= lowebound)
+        if (g.color[u] >= lowebound)
         {
             verticeSet_t partial = {u};
             auto         curMaximumKTauClique =
                 branch(partial, 1, genSet(u, tau, candidate, partial, g), tau,
-                       lowebound, colors, g);
+                       lowebound, g.color, g);
             if (curMaximumKTauClique.size() > maximumKTauClique.size())
             {
                 maximumKTauClique = curMaximumKTauClique;
@@ -214,6 +224,6 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         }
     }
     BBEndTime = clock();
-    return maximumKTauClique;
+    return vector<int>(maximumKTauClique.begin(), maximumKTauClique.end());
 }
 } // namespace GraphNameSpace

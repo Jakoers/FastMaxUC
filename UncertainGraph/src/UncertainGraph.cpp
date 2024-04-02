@@ -1,332 +1,215 @@
 #include "UncertainGraph.hpp"
-#include <algorithm>
-#include <numeric>
-#include <cmath>
 
-#include <queue>
+#include <stdio.h>
+#include <iostream>
+
+#include <algorithm>
+
+using namespace GraphNameSpace;
+
+using std::cerr;
+using std::cout;
+using std::endl;
 
 using std::vector;
-using std::unordered_set;
-using std::sort;
-using std::queue;
-using std::copy_if;
-using std::max_element;
-using std::min;
 
-namespace GraphNameSpace
+UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
-UncertainGraph buildFromFile_uncertain(std::istream &is, bool needGenProb)
-{
-    std::size_t verticesSize;
-    std::size_t edgesSize;
-    is >> verticesSize >> edgesSize;
-    verticeSet_t vertices;
-    vertices.reserve(verticesSize);
-    edgeSet_t                        edges(verticesSize + 1);
-    std::vector<std::vector<double>> proabilities(
-        verticesSize + 1, std::vector<double>(verticesSize + 1));
-    std::vector<int> degree(verticesSize + 1);
-
-    for (std::size_t _ = 0; _ < edgesSize; _++)
+    auto f = fopen(fileName.data(), "r");
+    if (f == NULL)
     {
-        id_t   u, v;
+        std::cerr << "Could not open file: " << fileName << std::endl;
+        exit(1);
+    }
+
+    char buffer[128];
+    fgets(buffer, 128, f);
+    int maximumVertexID, V, E;
+    sscanf(buffer, "%d %d", &maximumVertexID, &E);
+    V = maximumVertexID + 1;
+    vector<int>             degrees(V);
+    vector<vector<edgeEle>> edges(V);
+
+    for (auto i = 0; i < E; i++)
+    {
+        int    u, v;
         double p;
-        is >> u >> v >> p;
-        if (u == v)
-            continue;
-        if (needGenProb)
+        fgets(buffer, 128, f);
+        sscanf(buffer, "%d %d %lf", &u, &v, &p);
+        edges[u].emplace_back(v, p);
+        edges[v].emplace_back(u, p);
+        ++degrees[u];
+        ++degrees[v];
+    }
+    fclose(f);
+
+    auto maxDegree = *std::max_element(degrees.begin(), degrees.end());
+
+    for (auto &row : edges)
+    {
+        std::sort(row.begin(), row.end());
+    }
+
+    return UncertainGraph(V, maxDegree, std::move(edges));
+}
+
+vector<int> UncertainGraph::topKTauCore(int k, double tau)
+{
+    vector<bool> deleted(V, false);
+    topkTauDegree = vector<int>(V, 0);
+
+    // 筛掉小于tau的边和数量不够的点
+    for (auto i = 1; i < V; ++i)
+    {
+        int left  = 0;
+        int right = edges.size();
+        if (left != right && edges[i].back().p < tau)
         {
-            p = 1 - exp(-p / 2.0);
-        }
-        edges[u].insert(v);
-        edges[v].insert(u);
-        proabilities[u][v] = p;
-        proabilities[v][u] = p;
-        ++degree[v];
-        ++degree[u];
-    }
-    for (id_t i = 1; i <= verticesSize; i++)
-    {
-        vertices.insert(i);
-    }
-    return UncertainGraph(std::move(vertices), std::move(edges), verticesSize,
-                          std::move(degree), std::move(proabilities));
-}
-
-UncertainGraph buildFromFile_uncertain(FILE *f)
-{
-    std::size_t verticesSize;
-    std::size_t edgesSize;
-    auto        readCount = fscanf(f, "%zu %zu", &verticesSize, &edgesSize);
-    if (readCount != 2)
-        return UncertainGraph(0);
-    verticeSet_t vertices;
-    vertices.reserve(verticesSize);
-    edgeSet_t                        edges(verticesSize + 1);
-    std::vector<std::vector<double>> proabilities(
-        verticesSize + 1, std::vector<double>(verticesSize + 1));
-    std::vector<int> degree(verticesSize + 1);
-
-    for (std::size_t _ = 0; _ < edgesSize; _++)
-    {
-        id_t   u, v;
-        double p;
-        readCount = fscanf(f, "%zu %zu %lf", &u, &v, &p);
-        if (readCount != 3)
-            continue;
-        if (u == v)
-            continue;
-
-        edges[u].insert(v);
-        edges[v].insert(u);
-        proabilities[u][v] = p;
-        proabilities[v][u] = p;
-        ++degree[v];
-        ++degree[u];
-    }
-    for (id_t i = 1; i <= verticesSize; i++)
-    {
-        vertices.insert(i);
-    }
-    return UncertainGraph(std::move(vertices), std::move(edges), verticesSize,
-                          std::move(degree), std::move(proabilities));
-}
-
-/**
- * @brief 在最小邻居数k和概率τ的限制下，点v的度数s
- *
- * @param g
- * @param deleted
- * @param v
- * @param k
- * @param tau
- * @return int
- */
-static inline int tauDegreeAndDelete(UncertainGraph &g, vector<bool> &deleted,
-                                     id_t v, size_t k, double tau)
-{
-    const auto &neighbours = g.getVertexNeighbors(v);
-    if (neighbours.size() < k)
-        return {};
-
-    vector<id_t> curNeighbour{};
-    for (auto u : neighbours)
-    {
-        if (!deleted[u])
-            curNeighbour.push_back(u);
-    }
-    if (curNeighbour.size() < k)
-        return {};
-
-    sort(curNeighbour.begin(), curNeighbour.end(),
-         [&g, &v](id_t a, id_t b) -> bool
-         { return g.proabilities[v][a] > g.proabilities[v][b]; });
-
-    auto topk_1 = 1.0;
-    auto it     = curNeighbour.begin();
-    for (int i = k - 2; i >= 0; i--)
-    {
-        topk_1 *= g.proabilities[v][*it];
-        it++;
-    }
-    auto p     = topk_1;
-    auto count = k - 1;
-    for (; it != curNeighbour.end(); ++it)
-    {
-        p *= g.proabilities[v][*it];
-        if (p < tau)
-            break;
-        count++;
-    }
-
-    auto target = tau / topk_1;
-    for (; it != curNeighbour.end(); ++it)
-    {
-        if (g.getEdgeProbability(v, *it) < target)
-            g.deleteEdge(v, *it);
-    }
-
-    return count;
-}
-
-static inline int tauDegree(UncertainGraph &g, vector<bool> &deleted, id_t v,
-                            double tau)
-{
-    const auto &neighbours = g.getVertexNeighbors(v);
-
-    vector<id_t> curNeighbour{};
-    for (auto u : neighbours)
-    {
-        if (!deleted[u])
-            curNeighbour.push_back(u);
-    }
-
-    sort(curNeighbour.begin(), curNeighbour.end(),
-         [&g, &v](id_t a, id_t b) -> bool
-         { return g.proabilities[v][a] > g.proabilities[v][b]; });
-
-    auto count = 0;
-    auto p     = 1.0;
-    for (auto u : curNeighbour)
-    {
-        p *= g.proabilities[v][u];
-        if (p < tau)
-            break;
-        count++;
-    }
-    return count;
-}
-
-static void deleteLowProbabilityEdges(UncertainGraph &g, id_t v,
-                                      std::vector<id_t> &d, size_t k,
-                                      double eta)
-{
-    auto p = 1.0;
-    for (auto i = 0; i < k - 1; i++)
-    {
-        p *= g.proabilities[v][d[i]];
-    }
-    p = eta / p;
-    for (auto i = k; i < d.size(); i++)
-    {
-        if (p > g.proabilities[v][d[i]])
-        {
-            auto j = i;
-            for (; j < d.size(); j++)
+            while (left != right)
             {
-                g.deleteEdge(v, d[j]);
+                int mid = (left + right) / 2;
+                if (edges[i][mid].p < tau)
+                    right = mid;
+                else
+                    left = mid + 1;
             }
-            d.resize(i);
-            break;
+            edges.resize(right);
+        }
+
+        if (edges[i].size() < k)
+            deleted[i] = true;
+    }
+
+    vector<int> deleteq;
+    for (auto i = 1; i < V; i++)
+    {
+        if (deleted[i])
+            continue;
+        auto d = topTauDegree(i, tau, deleted);
+        if (d < k)
+        {
+            deleted[i] = true;
+            deleteq.push_back(i);
+        }
+        else
+        {
+            topkTauDegree[i] = d;
         }
     }
+
+    while (!deleteq.empty())
+    {
+        int v = deleteq.back();
+        deleteq.pop_back();
+        for (auto e : edges[v])
+        {
+            if (deleted[e.v])
+                continue;
+
+            int d = topTauDegree(e.v, tau, deleted);
+            if (d < k)
+            {
+                deleted[e.v] = true;
+                deleteq.push_back(e.v);
+                topkTauDegree[e.v] = 0;
+            }
+            else
+            {
+                topkTauDegree[e.v] = d;
+            }
+        }
+    }
+
+    vector<int> newVertices;
+    newVertices.reserve(V);
+    for (auto i = 1; i < V; ++i)
+    {
+        if (!deleted[i])
+            newVertices.push_back(i);
+    }
+    inducedByVertice(newVertices);
+    return newVertices;
 }
 
-UncertainGraph &UncertainGraph::toTopkTauCore(size_t k, double eta)
+vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
+                                                  vector<int> &vertices)
 {
-    topk_tau_core_degree = vector<int>(verticesSize + 1, 0);
-    vector<bool> deleted(verticesSize + 1, false);
-    queue<id_t>  deleteList;
+    auto tempDegree = topkTauDegree;
+    auto maxDegree  = *std::max_element(tempDegree.begin(), tempDegree.end());
+
+    vector<int>         position(V);
+    vector<vector<int>> decompositionOrder(maxDegree + 1);
+    vector<bool>        deleted(V, true);
+    topkCoreNumber = vector<int>(V, 0);
 
     for (auto v : vertices)
     {
-        auto d = tauDegree(*this, deleted, v, eta);
-        if (d < k)
-        {
-            deleted[v] = true;
-            deleteList.push(v);
-        }
-        else
-            topk_tau_core_degree[v] = d;
+        auto d      = tempDegree[v];
+        position[v] = decompositionOrder[d].size();
+        decompositionOrder[d].emplace_back(v);
+        deleted[v] = false;
     }
 
-    while (!deleteList.empty())
+    vector<int> degeneracyOrder;
+    degeneracyOrder.reserve(vertices.size());
+
+    for (int coreNum = k; coreNum <= maxDegree; ++coreNum)
     {
-        auto v = deleteList.back();
-        deleteList.pop();
-        for (auto u : getVertexNeighbors(v))
+        for (auto i = 0; i != decompositionOrder[coreNum].size(); ++i)
         {
-            if (deleted[u])
-                continue;
-            auto d = tauDegree(*this, deleted, u, eta);
-            if (d < k)
+            auto v = decompositionOrder[coreNum][i];
+            // decompositionOrder[coreNum].pop_back();
+            degeneracyOrder.emplace_back(v);
+            topkCoreNumber[v] = coreNum;
+            deleted[v]        = true;
+
+            for (auto [u, _] : getVertexNeighbors(v))
             {
-                deleted[u] = true;
-                deleteList.push(u);
-                topk_tau_core_degree[u] = 0;
+                if (deleted[u])
+                    continue;
+                auto newdegree =
+                    std::max(coreNum, topTauDegree(u, tau, deleted));
+                auto &d = tempDegree[u];
+                if (newdegree != d)
+                {
+                    auto w      = decompositionOrder[d].back();
+                    position[w] = position[u];
+                    decompositionOrder[d][position[u]] = w;
+                    decompositionOrder[d].pop_back();
+                    position[u] = decompositionOrder[newdegree].size();
+                    decompositionOrder[newdegree].emplace_back(u);
+                    d = newdegree;
+                }
             }
-            topk_tau_core_degree[u] = d;
-        }
-    }
-
-    verticeSet_t topk;
-    copy_if(vertices.begin(), vertices.end(), std::inserter(topk, topk.begin()),
-            [&deleted](auto v) { return !deleted[v]; });
-    degeneracy =
-        *max_element(topk_tau_core_degree.begin(), topk_tau_core_degree.end());
-    induceByVertices(topk);
-    return *this;
-}
-
-vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau)
-{
-    vector<vector<id_t>> decompsitionOrder(g.degeneracy + 1);
-    vector<id_t>         position(g.verticesSize + 1);
-    auto                 tempDegree = g.topk_tau_core_degree;
-    vector<bool>         deleted(g.verticesSize + 1, true);
-    g.topk_tau_core_number.resize(g.verticesSize + 1);
-    for (auto v : g.vertices)
-    {
-        auto d     = g.topk_tau_core_degree[v];
-        position[v] = decompsitionOrder[d].size();
-        decompsitionOrder[d].emplace_back(v);
-        if (d > 0)
-            deleted[v] = false;
-    }
-
-    vector<id_t> degeneracyOrder{};
-    int          core_num = 1;
-    while (core_num <= g.degeneracy)
-    {
-        if (decompsitionOrder[core_num].empty())
-        {
-            ++core_num;
-            continue;
-        }
-        auto v = decompsitionOrder[core_num].back();
-        degeneracyOrder.emplace_back(v);
-        g.topk_tau_core_number[v] = core_num;
-        decompsitionOrder[core_num].pop_back();
-        deleted[v]    = true;
-        tempDegree[v] = -1;
-        for (auto u : g.getVertexNeighbors(v))
-        {
-            if (deleted[u])
-                continue;
-            auto  newDegree = std::max(core_num, tauDegree(g, deleted, u, tau));
-            auto &d         = tempDegree[u];
-            if (newDegree != d)
-            {
-                auto w = decompsitionOrder[d].back();
-                position[w]=position[u];
-                std::swap(
-                    decompsitionOrder[d][position[u]],
-                    decompsitionOrder[d][decompsitionOrder[d].size() - 1]);
-                decompsitionOrder[d].pop_back();
-                position[u] = decompsitionOrder[newDegree].size();
-                decompsitionOrder[newDegree].emplace_back(u);
-                d        = newDegree;
-                // core_num = min(core_num, d);
-            }
+            cout << "finished " << v << endl;
         }
     }
 
     return degeneracyOrder;
 }
 
-std::vector<int> &getColor(UncertainGraph    &g,
-                           std::vector<id_t> &degeneracyOrder)
+void UncertainGraph::coloring(const std::vector<int> &order)
 {
-    g.color     = vector<int>(g.verticesSize + 1, 0);
-    auto &color = g.color;
-    for (auto it = degeneracyOrder.crbegin(); it != degeneracyOrder.crend();
-         ++it)
+    color                = vector<int>(V, 0);
+    auto        maxColor = topkCoreNumber[order.back()] + 1;
+    vector<int> colorCount(maxColor + 1, 0);
+    for (auto it = order.rbegin(); it != order.rend(); ++it)
     {
-        auto               v = *it;
-        unordered_set<int> curColor{};
-        for (auto u : g.getVertexNeighbors(v))
+        int        v         = *it;
+        const auto neighbors = getVertexNeighbors(v);
+        for (auto [u, _] : neighbors)
         {
-            if (color[u] == 0)
-                continue;
-            curColor.insert(color[u]);
+            colorCount[color[u]]++;
         }
-
-        auto low = 1;
-        while (curColor.find(low) != curColor.end())
-            low++;
-        color[v] = low;
+        for (int c = 1; c <= maxColor; ++c)
+        {
+            if (colorCount[c] == 0)
+            {
+                color[v] = c;
+                break;
+            }
+        }
+        std::fill(colorCount.begin(), colorCount.end(), 0);
     }
-    return color;
+    return;
 }
-
-} // namespace GraphNameSpace

@@ -9,19 +9,21 @@ using std::fstream;
 
 using namespace GraphNameSpace;
 
-void testGenColor(std::fstream &f)
-{
-    auto g     = buildFromFile_uncertain(f);
-    auto order = getDegeneracyOrder(g.toTopkTauCore(1, 0.0), 0.0);
-    auto color = getColor(g, order);
-    for (auto v : order)
-    {
-        cout << v << " color:" << color[v] << "\n";
-    }
-    cout << endl;
-}
+using std::vector;
 
-bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
+// void testGenColor(std::fstream &f)
+// {
+//     auto g     = buildFromFile_uncertain(f);
+//     auto order = getDegeneracyOrder(g.toTopkTauCore(1, 0.0), 0.0);
+//     auto color = getColor(g, order);
+//     for (auto v : order)
+//     {
+//         cout << v << " color:" << color[v] << "\n";
+//     }
+//     cout << endl;
+// }
+
+bool isKTauClique(UncertainGraph &g, vector<int> &vertices, int k, double tau)
 {
     auto n = vertices.size();
     if (n < k)
@@ -32,8 +34,14 @@ bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
     {
         for (auto jt = std::next(it); jt != vertices.end(); jt++)
         {
-            p *= g.getEdgeProbability(*it, *jt);
-            if (p < tau)
+            auto kt = g.isNeighbor(*it, *jt);
+            if (kt != g.edges[*it].end())
+            {
+                p *= kt->p;
+                if (p < tau)
+                    return false;
+            }
+            else
                 return false;
         }
     }
@@ -48,22 +56,22 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto f = fopen(argv[1], "r");
-    if (f == NULL)
-    {
-        std::cerr << "Could not open file: " << argv[1] << std::endl;
-        return -1;
-    }
+    // auto f = fopen(argv[1], "r");
+    // if (f == NULL)
+    // {
+    //     std::cerr << "Could not open file: " << argv[1] << std::endl;
+    //     return -1;
+    // }
 
     auto readBegin = clock();
-    auto g         = buildFromFile_uncertain(f);
+    auto g         = readFromFile(argv[1]);
     auto readEnd   = clock();
-    fclose(f);
 
     int    k   = atoi(argv[2]);
     double tau = atof(argv[3]);
 
-    auto n      = g.vertices.size();
+    auto n = g.V - 1;
+    // cout << "begin" << endl;
     auto clique = searchMaximumKTauClique(g, k, tau);
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
@@ -88,12 +96,12 @@ int main(int argc, char *argv[])
 
     cout << "core numbers:\t";
     for (auto v : clique)
-        cout << g.topk_tau_core_number[v] << "\t";
+        cout << g.topkCoreNumber[v] << "\t";
     cout << "\n";
 
     cout << "tau degrees:\t";
     for (auto v : clique)
-        cout << g.topk_tau_core_degree[v] << "\t";
+        cout << g.edges[v].size() << "\t";
     cout << "\n";
 
     cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC

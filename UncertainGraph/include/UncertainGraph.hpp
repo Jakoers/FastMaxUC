@@ -1,119 +1,187 @@
 #pragma once
 
-#include <cstddef>
+#include <string_view>
 #include <vector>
-#include <istream>
-#include <cstdio>
-
-#include <set>
-#include <queue>
-#include <memory>
-#include <algorithm>
-#include <iterator>
-
-#include "../../Graph/include/Graph.hpp"
-// #include "utils.hpp"
 
 namespace GraphNameSpace
 {
-class UncertainGraph : public Graph
+
+struct edgeEle
 {
-    friend UncertainGraph buildFromFile_uncertain(std::istream &is,
-                                                  bool          needGenProb);
-    friend UncertainGraph buildFromFile_uncertain(FILE *f);
-    using proabilities_t = std::vector<std::vector<double>>;
+    int    v;
+    double p;
+
+    bool operator<(const edgeEle &rhs) const noexcept
+    {
+        return (p == rhs.p) ? v < rhs.v : p > rhs.p;
+    }
+
+    bool operator==(const edgeEle &rhs) const noexcept
+    {
+        return p == rhs.p && v == rhs.v;
+    }
+};
+
+struct EdgeEle_hash
+{
+    size_t operator()(const edgeEle &e) const { return std::hash<int>()(e.v); }
+};
+
+struct EdgeEle_equal
+{
+    bool operator()(const edgeEle &lhs, const edgeEle &rhs) const
+    {
+        return lhs.v == rhs.v;
+    }
+};
+
+class UncertainGraph
+{
+    friend UncertainGraph readFromFile(std::string_view filename);
 
 public:
-    proabilities_t   proabilities;
-    std::vector<int> topk_tau_core_degree;
-    std::vector<int> topk_tau_core_number;
+    std::vector<std::vector<edgeEle>> edges;
 
-    UncertainGraph(std::size_t const _VerticesSize) : Graph(_VerticesSize)
+    int V;
+
+    int              maxDegree;
+    int              degeneracy;
+    std::vector<int> topkTauDegree;
+    std::vector<int> topkCoreNumber;
+    std::vector<int> color;
+
+    // using edgeEle = std::pair<int, double>;
+
+    UncertainGraph() = default;
+    UncertainGraph(int _V, int _maxDegree,
+                   std::vector<std::vector<edgeEle>> &&_edges) :
+        V(_V), maxDegree(_maxDegree), edges(_edges)
     {
-        proabilities.resize(_VerticesSize);
-        for (auto &row : proabilities)
-            row.resize(_VerticesSize);
     }
 
-    UncertainGraph(const UncertainGraph &rhs) :
-        Graph(rhs), proabilities(rhs.proabilities),
-        topk_tau_core_degree(rhs.topk_tau_core_degree)
+    auto &getVertexNeighbors(int v) { return edges[v]; }
+
+    auto &getVertexNeighbors(int v) const { return edges[v]; }
+
+    int topTauDegree(int v, double tau, std::vector<bool> &deleted)
     {
-    }
-
-    ~UncertainGraph() = default;
-
-    double getEdgeProbability(id_t const from, id_t const to) const
-    {
-        if (from > verticesSize || to > verticesSize)
-            return 0.0;
-
-        return proabilities[from][to];
-    }
-
-    int getVertexDegree(id_t const vertex) const { return degree[vertex]; }
-
-    double topKProability(id_t const vertex, std::size_t const k) const
-    {
-        if (getVertexDegree(vertex) < k)
-            return 0.0;
-        const auto &neighbors = getVertexNeighbors(vertex);
-        std::priority_queue<double, std::vector<double>, std::greater<double>>
-            q;
-        for (auto u : neighbors)
+        int  d = 0;
+        auto q = 1.0;
+        for (auto e : edges[v])
         {
-            auto p = getEdgeProbability(vertex, u);
-            if (q.size() < k)
-                q.push(p);
-            else if (p > q.top())
+            if (!deleted[e.v])
             {
-                q.pop();
-                q.push(p);
+                q *= e.p;
+                if (q < tau)
+                    break;
+                ++d;
             }
         }
+        return d;
+    }
 
-        auto topKPro = 1.0;
-        for (std::size_t i = 0; i < k; ++i)
+    auto getVertexDegree(int v) const { return edges[v].size(); }
+
+    std::vector<edgeEle>::iterator deleteEdge(int u, int v)
+    {
+        auto it = isNeighbor(u, v);
+        if (it != edges[u].end())
+            return edges[u].erase(it);
+        return edges[u].end();
+    }
+
+    std::vector<edgeEle>::iterator deleteEdge(int                            u,
+                                              std::vector<edgeEle>::iterator it)
+    {
+        if (it != edges[u].end())
+            return edges[u].erase(it);
+        return it;
+    }
+
+    std::vector<int> topKTauCore(int k, double tau);
+
+    std::vector<int> topKtauTruss(int k, double tau);
+
+    /**
+     * @brief
+     *
+     * @param k
+     * @param tau
+     * @param vertices
+     * @return std::vector<int> degeneracy order
+     */
+    std::vector<int> topKCoreDecomposition(int k, double tau,
+                                           std::vector<int> &vertices);
+
+    void toDAG(const std::vector<int> &order);
+
+    void coloring(const std::vector<int> &order);
+
+    void inducedByVertice(const std::vector<int> &vertices)
+    {
+        std::vector<bool> deleted(V, true);
+        for (auto v : vertices)
+            deleted[v] = false;
+
+        int newMaxDegree = 0;
+        for (int i = 1; i < V; ++i)
         {
-            topKPro *= q.top();
-            q.pop();
+            if (deleted[i])
+            {
+                edges[i].clear();
+            }
+            else
+            {
+                int newDegree = 0;
+                for (auto e : edges[i])
+                {
+                    if (!deleted[e.v])
+                        edges[i][newDegree++] = e;
+                }
+                edges[i].resize(newDegree);
+                newMaxDegree = std::max(newMaxDegree, newDegree);
+            }
         }
-        return topKPro;
+        maxDegree = newMaxDegree;
     }
 
     /**
      * @brief
-     * 转为topk-tau-core，每个顶点在core中的度数存储在topk_tau_core_degree中
      *
-     * @param k
-     * @param tau
-     * @return verticeSet_t 组成core的顶点集
+     * @param v
+     * @param u
+     * @return vector<edgeEle>::iterator
+     * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    UncertainGraph &toTopkTauCore(size_t k, double tau);
-
-protected:
-    UncertainGraph(verticeSet_t &&_vertices, edgeSet_t &&_edges,
-                   std::size_t _verticesSize, std::vector<int> &&degree,
-                   std::vector<std::vector<double>> &&_proabilities) :
-        Graph(std::move(_vertices), std::move(_edges), _verticesSize,
-              std::move(degree)),
-        proabilities(_proabilities)
+    std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
     {
+        auto it = edges[v].begin();
+        auto e  = edges[v].end();
+        while (it != e)
+        {
+            if (it->v == u)
+                return it;
+            ++it;
+        }
+
+        return it;
+    }
+
+    std::vector<edgeEle>::const_iterator isNeighbor(int v, int u) const noexcept
+    {
+        auto it = edges[v].begin();
+        auto e  = edges[v].end();
+        while (it != e)
+        {
+            if (it->v == u)
+                return it;
+            ++it;
+        }
+
+        return it;
     }
 };
 
-UncertainGraph buildFromFile_uncertain(std::istream &is,
-                                       bool          needGenProb = false);
-UncertainGraph buildFromFile_uncertain(FILE *f);
+UncertainGraph readFromFile(std::string_view filename);
 
-/**
- * @brief Get the Degeneracy Order object
- *
- * @param g
- * @return std::vector<id_t>
- */
-std::vector<id_t> getDegeneracyOrder(UncertainGraph &g, double tau);
-
-std::vector<int> &getColor(UncertainGraph    &g,
-                           std::vector<id_t> &degeneracyOrder);
 } // namespace GraphNameSpace

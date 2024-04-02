@@ -1,10 +1,11 @@
 #pragma once
-#include "../UncertainGraph/include/UncertainGraph.hpp"
+// #include "../UncertainGraph/include/UncertainGraph.hpp"
+#include "UncertainGraph.hpp"
 #include <ctime>
 
 namespace GraphNameSpace
 {
-verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau);
+std::vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau);
 
 extern std::clock_t preStartTime;
 extern std::clock_t degenStartTime;
