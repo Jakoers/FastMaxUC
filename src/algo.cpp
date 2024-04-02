@@ -200,7 +200,7 @@ verticeSet_t searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         auto u = it->vertex;
         it     = candidate.erase(it);
-        if (colors[u] >= lowebound)
+        if (std::min(g.topk_tau_core_number[u]+1,colors[u]) >= lowebound)
         {
             verticeSet_t partial = {u};
             auto         curMaximumKTauClique =
