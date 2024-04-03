@@ -55,7 +55,8 @@ public:
     UncertainGraph() = default;
     UncertainGraph(int _V, int _maxDegree,
                    std::vector<std::vector<edgeEle>> &&_edges) :
-        V(_V), maxDegree(_maxDegree), edges(_edges)
+        V(_V),
+        maxDegree(_maxDegree), edges(_edges)
     {
     }
 

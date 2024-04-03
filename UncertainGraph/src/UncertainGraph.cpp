@@ -62,7 +62,7 @@ vector<int> UncertainGraph::topKTauCore(int k, double tau)
     for (auto i = 1; i < V; ++i)
     {
         int left  = 0;
-        int right = edges.size();
+        int right = edges[i].size();
         if (left != right && edges[i].back().p < tau)
         {
             while (left != right)
@@ -73,7 +73,7 @@ vector<int> UncertainGraph::topKTauCore(int k, double tau)
                 else
                     left = mid + 1;
             }
-            edges.resize(right);
+            edges[i].resize(right);
         }
 
         if (edges[i].size() < k)
@@ -181,7 +181,6 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
                     d = newdegree;
                 }
             }
-            cout << "finished " << v << endl;
         }
     }
 
@@ -209,7 +208,28 @@ void UncertainGraph::coloring(const std::vector<int> &order)
                 break;
             }
         }
+        if (color[v] == 0)
+        {
+            color[v] = ++maxColor;
+            colorCount.push_back(0);
+        }
         std::fill(colorCount.begin(), colorCount.end(), 0);
     }
     return;
+}
+
+void UncertainGraph::toDAG(const vector<int> &order)
+{
+    vector<bool> deleted(V, false);
+    for (auto v : order)
+    {
+        deleted[v] = true;
+        for (auto it = edges[v].begin(); it != edges[v].end();)
+        {
+            if (deleted[it->v])
+                it = deleteEdge(v, it);
+            else
+                ++it;
+        }
+    }
 }

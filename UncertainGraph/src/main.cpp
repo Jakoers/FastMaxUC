@@ -18,7 +18,7 @@ int main(int argc, char *argv[])
     auto g = readFromFile(argv[1]);
     for(auto e:g.getVertexNeighbors(1))
     {
-        cout << e.first << " " << e.second << endl;
+        cout << e.v << " " << e.p << endl;
     }
     return 0;
 }

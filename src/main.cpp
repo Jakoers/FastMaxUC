@@ -34,8 +34,13 @@ bool isKTauClique(UncertainGraph &g, vector<int> &vertices, int k, double tau)
     {
         for (auto jt = std::next(it); jt != vertices.end(); jt++)
         {
-            auto kt = g.isNeighbor(*it, *jt);
-            if (kt != g.edges[*it].end())
+            if (auto kt = g.isNeighbor(*it, *jt); kt != g.edges[*it].end())
+            {
+                p *= kt->p;
+                if (p < tau)
+                    return false;
+            }
+            else if (kt = g.isNeighbor(*jt, *it); kt != g.edges[*jt].end())
             {
                 p *= kt->p;
                 if (p < tau)
@@ -73,6 +78,12 @@ int main(int argc, char *argv[])
     auto n = g.V - 1;
     // cout << "begin" << endl;
     auto clique = searchMaximumKTauClique(g, k, tau);
+
+    auto curTime       = time(NULL);
+    auto curTimeStruct = localtime(&curTime);
+    cout << "begin time:" << curTimeStruct->tm_mon + 1 << "/"
+         << curTimeStruct->tm_mday << " " << curTimeStruct->tm_hour << ":"
+         << curTimeStruct->tm_min << ":" << curTimeStruct->tm_sec << "\n";
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";

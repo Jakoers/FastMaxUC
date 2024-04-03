@@ -86,8 +86,10 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
 
     auto         requestLB = lowerBound - partial.size();
     verticeSet_t curMax    = verticeSet_t{};
-    for (auto [u, q] : candidate)
+    for (auto it = candidate.begin(); it != candidate.end();)
     {
+        auto [u, q] = *it;
+        it          = candidate.erase(it);
         if (std::min(g.topkCoreNumber[u] + 1, colors[u]) < requestLB ||
             p * q < tau)
         {
@@ -156,19 +158,26 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
     preStartTime = clock();
 
-    auto vertices = g.topKTauCore(k, tau);
-    std::cout << "core" << std::endl;
+    auto vertices       = g.topKTauCore(k, tau);
     verticeSize_reduced = vertices.size();
     degenStartTime      = clock();
     auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
-    std::cout << "degenOrder size: " << degenOrder.size() << std::endl;
-    DAGStartTime = clock();
-    // g.toDAG(degenOrder);
+    DAGStartTime        = clock();
+    g.toDAG(degenOrder);
     colorStartTime = clock();
-    // auto colors     = getColor(g, degenOrder);
     g.coloring(degenOrder);
     auto colorOrder = argmax(g.color);
-    // std::cout << "colored" << std::endl;
+
+    // vector<int> tempVectorForDebug{90, 1659, 8, 1712, 1597, 927, 1655};
+    // for(auto v:tempVectorForDebug)
+    // {
+    //     std::cout<<v<<": ";
+    //     for(auto [u,_]:g.edges[v])
+    //     {
+    //         std::cout<<u<<"\t";
+    //     }
+    //     std::cout<<"\n";
+    // }
 
     // TODO: 兼容编号从0开始的情况
     colorOrder.pop_back(); // 删除零号元素
@@ -198,7 +207,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     HeuristicSize = h.size();
 
     verticeSet_t maximumKTauClique{};
-    auto         lowebound = k - 1;
+    auto         lowebound = k;
     if (HeuristicSize >= lowebound)
     {
         maximumKTauClique = h;
@@ -210,7 +219,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         auto u = it->vertex;
         it     = candidate.erase(it);
-        if (g.color[u] >= lowebound)
+        if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) >= lowebound)
         {
             verticeSet_t partial = {u};
             auto         curMaximumKTauClique =
