@@ -56,7 +56,7 @@ static CanSet_t genSet(const int v, double target, CanSet_t &set,
             auto newProb = p * it->p;
             if (newProb >= target)
             {
-                newSet.push_back({u, newProb});
+                newSet.emplace_back(u, newProb);
             }
         }
     }
@@ -75,7 +75,7 @@ static CanSet_t genSet(const int v, double target, CanSet_t &set,
  * @param g
  * @return verticeSet_t
  */
-static verticeSet_t branch(const verticeSet_t partial, double p,
+static verticeSet_t branch(const verticeSet_t &&partial, double p,
                            CanSet_t candidate, double tau, int lowerBound,
                            const vector<int> &colors, const UncertainGraph &g)
 {
@@ -101,7 +101,7 @@ static verticeSet_t branch(const verticeSet_t partial, double p,
         auto newProb = p * q;
         auto newCand = genSet(u, tau / newProb, candidate, newPart, g);
         auto newMax =
-            branch(newPart, newProb, newCand, tau, lowerBound, colors, g);
+            branch(std::move(newPart), newProb, newCand, tau, lowerBound, colors, g);
         if (newMax.size() > curMax.size())
         {
             curMax     = newMax;
@@ -223,7 +223,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         {
             verticeSet_t partial = {u};
             auto         curMaximumKTauClique =
-                branch(partial, 1, genSet(u, tau, candidate, partial, g), tau,
+                branch(std::move(partial), 1, genSet(u, tau, candidate, partial, g), tau,
                        lowebound, g.color, g);
             if (curMaximumKTauClique.size() > maximumKTauClique.size())
             {
