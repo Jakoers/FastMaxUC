@@ -100,8 +100,8 @@ static verticeSet_t branch(const verticeSet_t &&partial, double p,
         newPart.insert(u);
         auto newProb = p * q;
         auto newCand = genSet(u, tau / newProb, candidate, newPart, g);
-        auto newMax =
-            branch(std::move(newPart), newProb, newCand, tau, lowerBound, colors, g);
+        auto newMax  = branch(std::move(newPart), newProb, newCand, tau,
+                              lowerBound, colors, g);
         if (newMax.size() > curMax.size())
         {
             curMax     = newMax;
@@ -183,7 +183,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     // // TODO: 兼容编号从0开始的情况
     // colorOrder.pop_back(); // 删除零号元素
 
-    CanSet_t candidate{};
+    CanSet_t candidate;
     for (auto v : degenOrder)
     {
         candidate.emplace_back(v, 1);
@@ -215,6 +215,9 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         lowebound         = HeuristicSize + 1;
         g.topKTauCore(lowebound - 1, tau);
     }
+    std::sort(candidate.begin(), candidate.end(),
+              [&g](const CanSetEle a, const CanSetEle b)
+              { return g.color[a.vertex] > g.color[b.vertex]; });
 
     BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)
@@ -223,10 +226,10 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         it     = candidate.erase(it);
         if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) >= lowebound)
         {
-            verticeSet_t partial = {u};
-            auto         curMaximumKTauClique =
-                branch(std::move(partial), 1, genSet(u, tau, candidate, partial, g), tau,
-                       lowebound, g.color, g);
+            verticeSet_t partial              = {u};
+            auto         curMaximumKTauClique = branch(
+                std::move(partial), 1, genSet(u, tau, candidate, partial, g),
+                tau, lowebound, g.color, g);
             if (curMaximumKTauClique.size() > maximumKTauClique.size())
             {
                 maximumKTauClique = curMaximumKTauClique;
