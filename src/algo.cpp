@@ -158,7 +158,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
     preStartTime = clock();
 
-    auto vertices       = g.topKTauCore(k, tau);
+    auto vertices       = g.topKTauCore(k - 1, tau);
     verticeSize_reduced = vertices.size();
     degenStartTime      = clock();
     auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
