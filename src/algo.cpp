@@ -143,7 +143,8 @@ static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
             curProb *= it->prob;
             cur.emplace(v);
             newCandidate.erase(it);
-            newCandidate = genSet(v, tau / curProb, newCandidate, cur, g);
+            auto t       = genSet(v, tau / curProb, newCandidate, cur, g);
+            newCandidate = std::move(t);
         }
 
         if (cur.size() > heuristicSoltion.size())
@@ -163,10 +164,10 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     degenStartTime      = clock();
     auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
     DAGStartTime        = clock();
-    g.toDAG(degenOrder);
+    // g.toDAG(degenOrder);
     colorStartTime = clock();
     g.coloring(degenOrder);
-    auto colorOrder = argmax(g.color);
+    // auto colorOrder = argmax(g.color);
 
     // vector<int> tempVectorForDebug{90, 1659, 8, 1712, 1597, 927, 1655};
     // for(auto v:tempVectorForDebug)
@@ -179,11 +180,11 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     //     std::cout<<"\n";
     // }
 
-    // TODO: 兼容编号从0开始的情况
-    colorOrder.pop_back(); // 删除零号元素
+    // // TODO: 兼容编号从0开始的情况
+    // colorOrder.pop_back(); // 删除零号元素
 
     CanSet_t candidate{};
-    for (auto v : colorOrder)
+    for (auto v : degenOrder)
     {
         candidate.emplace_back(v, 1);
     }
@@ -212,6 +213,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         maximumKTauClique = h;
         lowebound         = HeuristicSize + 1;
+        g.topKTauCore(lowebound - 1, tau);
     }
 
     BBStartTime = clock();
