@@ -36,6 +36,8 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         double p;
         fgets(buffer, 128, f);
         sscanf(buffer, "%d %d %lf", &u, &v, &p);
+        if (u == v)
+            continue;
         edges[u].emplace_back(v, p);
         edges[v].emplace_back(u, p);
         ++degrees[u];
