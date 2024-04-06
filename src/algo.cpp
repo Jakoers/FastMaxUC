@@ -24,7 +24,7 @@ size_t       HeuristicSize;
 size_t       verticeSize_reduced;
 size_t       verticeSize_beforeBB;
 
-    struct CanSetEle
+struct CanSetEle
 {
     int    vertex;
     double prob;
@@ -71,28 +71,26 @@ static CanSet_t genSet(const int v, double target, CanSet_t &set,
  * @param p 当前集的概率
  * @param candidate 可选集
  * @param tau
- * @param lowerBound 可选集中选出的clique的最小顶点数
- * @param colors
+ * @param lowerBound 返回的clique的最小顶点数
+ * @param requestLB 从可选集中选出的clique的最小顶点数
  * @param g
  * @return verticeSet_t
  */
 static verticeSet_t branch(const verticeSet_t &&partial, double p,
-                           CanSet_t candidate, double tau, int lowerBound,
-                           const vector<int> &colors, const UncertainGraph &g)
+                           CanSet_t candidate, double tau, const int lowerBound,
+                           int requestLB, const UncertainGraph &g)
 {
     if (candidate.empty())
     {
         return partial.size() >= lowerBound ? partial : verticeSet_t{};
     }
 
-    auto         requestLB = lowerBound - partial.size();
-    verticeSet_t curMax    = verticeSet_t{};
+    verticeSet_t curMax;
     for (auto it = candidate.begin(); it != candidate.end();)
     {
         auto [u, q] = *it;
         it          = candidate.erase(it);
-        if (std::min(g.topkCoreNumber[u] + 1, colors[u]) < requestLB ||
-            p * q < tau)
+        if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) < requestLB)
         {
             continue;
         }
@@ -102,11 +100,11 @@ static verticeSet_t branch(const verticeSet_t &&partial, double p,
         auto newProb = p * q;
         auto newCand = genSet(u, tau / newProb, candidate, newPart, g);
         auto newMax  = branch(std::move(newPart), newProb, newCand, tau,
-                              lowerBound, colors, g);
+                              lowerBound, requestLB - 1, g);
         if (newMax.size() > curMax.size())
         {
-            curMax     = newMax;
-            lowerBound = curMax.size() - partial.size();
+            curMax    = newMax;
+            requestLB = curMax.size() - partial.size() + 1;
         }
     }
     return curMax;
@@ -180,24 +178,24 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     HeuristicSize = h.size();
 
     verticeSet_t maximumKTauClique;
-    auto         lowebound = k;
-    if (HeuristicSize >= lowebound)
+    auto         lowerbound = k;
+    if (HeuristicSize >= lowerbound)
     {
         maximumKTauClique = h;
-        lowebound         = HeuristicSize + 1;
-        vertices          = g.topKTauCore(lowebound - 1, tau);
+        lowerbound        = HeuristicSize + 1;
+        vertices          = g.topKTauCore(lowerbound - 1, tau);
     }
     std::sort(candidate.begin(), candidate.end(),
               [&g](const CanSetEle a, const CanSetEle b)
               { return g.color[a.vertex] > g.color[b.vertex]; });
 
     h = generateHeuristicSoltion(g, tau, candidate);
-    if (h.size() >= lowebound)
+    if (h.size() >= lowerbound)
     {
         maximumKTauClique = h;
         HeuristicSize     = h.size();
-        lowebound         = h.size() + 1;
-        vertices          = g.topKTauCore(lowebound - 1, tau);
+        lowerbound        = h.size() + 1;
+        vertices          = g.topKTauCore(lowerbound - 1, tau);
     }
     verticeSize_beforeBB = vertices.size();
 
@@ -206,16 +204,16 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         auto u = it->vertex;
         it     = candidate.erase(it);
-        if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) >= lowebound)
+        if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) >= lowerbound)
         {
             verticeSet_t partial              = {u};
             auto         curMaximumKTauClique = branch(
                 std::move(partial), 1, genSet(u, tau, candidate, partial, g),
-                tau, lowebound, g.color, g);
+                tau, lowerbound, lowerbound - 1, g);
             if (curMaximumKTauClique.size() > maximumKTauClique.size())
             {
                 maximumKTauClique = curMaximumKTauClique;
-                lowebound         = maximumKTauClique.size() + 1;
+                lowerbound        = maximumKTauClique.size() + 1;
             }
         }
     }
