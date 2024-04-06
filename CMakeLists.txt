@@ -24,6 +24,6 @@ add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo)
 
 # enable_testing()
-# add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
-# target_link_libraries(test_KTauClique algo)
+add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
+target_link_libraries(test_KTauClique algo)
 # add_test(NAME test_KTauClique COMMAND $<TARGET_FILE:test_KTauClique> ${DATA_DIR}/graph.txt)

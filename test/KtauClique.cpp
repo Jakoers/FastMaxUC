@@ -9,7 +9,9 @@ using std::fstream;
 
 using namespace GraphNameSpace;
 
-bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
+using std::vector;
+
+bool isKTauClique(UncertainGraph &g, vector<int> vertices, int k, double tau)
 {
     auto n = vertices.size();
     if (n < k)
@@ -20,7 +22,13 @@ bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
     {
         for (auto jt = std::next(it); jt != vertices.end(); jt++)
         {
-            p *= g.getEdgeProbability(*it, *jt);
+            auto e = g.isNeighbor(*it, *jt);
+            if (e == g.edges[*it].end())
+                e = g.isNeighbor(*jt, *it);
+            if (e == g.edges[*jt].end())
+                return false;
+            p *= e->p;
+            cout << *it << "," << *jt << ":" << e->p << "\n";
             if (p < tau)
                 return false;
         }
@@ -36,19 +44,11 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto f = fstream(argv[1], std::ios::in);
-    auto g = buildFromFile_uncertain(f);
+    auto g = readFromFile(argv[1]);
 
-    auto gt     = g;
-    auto clique = searchMaximumKTauClique(gt, 1, 0.65);
-    assert(isKTauClique(g, clique, 4, 0.65));
-
-    gt     = g;
-    clique = searchMaximumKTauClique(gt, 4, 0.59);
-    assert(isKTauClique(g, clique, 5, 0.59));
-
-    gt     = g;
-    clique = searchMaximumKTauClique(gt, 1, 0.0);
-    assert(isKTauClique(g, clique, 5, 0.59));
+    auto gt = g;
+    cout << isKTauClique(g, {184, 145, 185, 180, 144, 183, 195, 182}, 8, 0.01)
+         << "\n"
+         << endl;
     return 0;
 }

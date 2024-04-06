@@ -22,8 +22,9 @@ std::clock_t BBStartTime;
 std::clock_t BBEndTime;
 size_t       HeuristicSize;
 size_t       verticeSize_reduced;
+size_t       verticeSize_beforeBB;
 
-struct CanSetEle
+    struct CanSetEle
 {
     int    vertex;
     double prob;
@@ -167,21 +168,6 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     // g.toDAG(degenOrder);
     colorStartTime = clock();
     g.coloring(degenOrder);
-    // auto colorOrder = argmax(g.color);
-
-    // vector<int> tempVectorForDebug{90, 1659, 8, 1712, 1597, 927, 1655};
-    // for(auto v:tempVectorForDebug)
-    // {
-    //     std::cout<<v<<": ";
-    //     for(auto [u,_]:g.edges[v])
-    //     {
-    //         std::cout<<u<<"\t";
-    //     }
-    //     std::cout<<"\n";
-    // }
-
-    // // TODO: 兼容编号从0开始的情况
-    // colorOrder.pop_back(); // 删除零号元素
 
     CanSet_t candidate;
     for (auto v : degenOrder)
@@ -191,33 +177,29 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 
     HeurStartTime = clock();
     auto h        = generateHeuristicSoltion(g, tau, candidate);
-    // std::cout << "heuristic solution size: " << h.size() << std::endl;
-
-    if (false)
-    {
-        using std::cout;
-        cout << "heuristic solution:\t";
-        for (auto v : h)
-            cout << v << "\t";
-        cout << "\nheuristic colors:\t";
-        for (auto v : h)
-            cout << g.color[v] << "\t";
-        cout << "\n";
-    }
-
     HeuristicSize = h.size();
 
-    verticeSet_t maximumKTauClique{};
+    verticeSet_t maximumKTauClique;
     auto         lowebound = k;
     if (HeuristicSize >= lowebound)
     {
         maximumKTauClique = h;
         lowebound         = HeuristicSize + 1;
-        g.topKTauCore(lowebound - 1, tau);
+        vertices          = g.topKTauCore(lowebound - 1, tau);
     }
     std::sort(candidate.begin(), candidate.end(),
               [&g](const CanSetEle a, const CanSetEle b)
               { return g.color[a.vertex] > g.color[b.vertex]; });
+
+    h = generateHeuristicSoltion(g, tau, candidate);
+    if (h.size() >= lowebound)
+    {
+        maximumKTauClique = h;
+        HeuristicSize     = h.size();
+        lowebound         = h.size() + 1;
+        vertices          = g.topKTauCore(lowebound - 1, tau);
+    }
+    verticeSize_beforeBB = vertices.size();
 
     BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)

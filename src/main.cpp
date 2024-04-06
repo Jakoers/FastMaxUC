@@ -135,6 +135,7 @@ int main(int argc, char *argv[])
          << ", Final Size:" << clique.size() << "\n";
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
+    cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
     cout << endl;
 
     return 0;
