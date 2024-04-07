@@ -92,6 +92,11 @@ int main(int argc, char *argv[])
     {
         cout << "wrong answer!\n";
     }
+    if (g.answerSize != -1 && clique.size() != g.answerSize)
+    {
+        cout << "not maximum clique! Maximum clique size is " << g.answerSize
+             << "\n";
+    }
 
     cout << "clique found:\t";
     for (auto v : clique)

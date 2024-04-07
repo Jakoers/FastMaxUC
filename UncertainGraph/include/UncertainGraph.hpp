@@ -49,14 +49,14 @@ public:
     std::vector<int> topkTauDegree;
     std::vector<int> topkCoreNumber;
     std::vector<int> color;
+    int              answerSize;
 
     // using edgeEle = std::pair<int, double>;
 
     UncertainGraph() = default;
     UncertainGraph(int _V, int _maxDegree,
-                   std::vector<std::vector<edgeEle>> &&_edges) :
-        V(_V),
-        maxDegree(_maxDegree), edges(_edges)
+                   std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
+        V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize)
     {
     }
 

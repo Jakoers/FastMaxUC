@@ -24,8 +24,11 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 
     char buffer[128];
     fgets(buffer, 128, f);
-    int maximumVertexID, V, E;
-    sscanf(buffer, "%d %d", &maximumVertexID, &E);
+    int  maximumVertexID, V, E, answerSize;
+    auto readCount =
+        sscanf(buffer, "%d %d %d", &maximumVertexID, &E, &answerSize);
+    if (readCount == 2)
+        answerSize = -1;
     V = maximumVertexID + 1;
     vector<int>             degrees(V);
     vector<vector<edgeEle>> edges(V);
@@ -52,7 +55,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         std::sort(row.begin(), row.end());
     }
 
-    return UncertainGraph(V, maxDegree, std::move(edges));
+    return UncertainGraph(V, maxDegree, std::move(edges), answerSize);
 }
 
 vector<int> UncertainGraph::topKTauCore(int k, double tau)
