@@ -77,7 +77,7 @@ static CanSet_t genSet(const int v, double target, CanSet_t &set,
  * @return verticeSet_t
  */
 static verticeSet_t branch(const verticeSet_t &&partial, double p,
-                           CanSet_t candidate, double tau, const int lowerBound,
+                           CanSet_t candidate, double tau, int lowerBound,
                            int requestLB, const UncertainGraph &g)
 {
     if (candidate.empty())
@@ -101,7 +101,13 @@ static verticeSet_t branch(const verticeSet_t &&partial, double p,
         auto newCand = genSet(u, tau / newProb, candidate, newPart, g);
         auto newMax  = branch(std::move(newPart), newProb, newCand, tau,
                               lowerBound, requestLB - 1, g);
-        if (newMax.size() > curMax.size())
+        if (newMax.size() >= lowerBound)
+        {
+            curMax     = newMax;
+            lowerBound = curMax.size() + 1;
+            requestLB  = curMax.size() - partial.size() + 1;
+        }
+        else if (newMax.size() > curMax.size())
         {
             curMax    = newMax;
             requestLB = curMax.size() - partial.size() + 1;
