@@ -80,6 +80,8 @@ static verticeSet_t branch(const verticeSet_t &&partial, double p,
                            CanSet_t candidate, double tau, int lowerBound,
                            int requestLB, const UncertainGraph &g)
 {
+    if (candidate.size() < requestLB)
+        return {};
     if (candidate.empty())
     {
         return partial.size() >= lowerBound ? partial : verticeSet_t{};
@@ -208,6 +210,8 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)
     {
+        if (candidate.size() < lowerbound)
+            break;
         auto u = it->vertex;
         it     = candidate.erase(it);
         if (std::min(g.topkCoreNumber[u] + 1, g.color[u]) >= lowerbound)
