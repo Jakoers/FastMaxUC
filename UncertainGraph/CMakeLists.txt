@@ -31,6 +31,10 @@ add_executable(test_topKTauCore ${TEST_DIR}/topKTauCore.cpp)
 target_link_libraries(test_topKTauCore UncertainGraph)
 add_test(NAME test_topKTauCore COMMAND $<TARGET_FILE:test_topKTauCore> ${DATA_DIR}/graph1.txt)
 
+add_executable(test_topKTauTruss ${TEST_DIR}/topKTauTruss.cpp)
+target_link_libraries(test_topKTauTruss UncertainGraph)
+add_test(NAME test_topKTauTruss COMMAND $<TARGET_FILE:test_topKTauTruss> ${DATA_DIR}/graph1.txt)
+
 add_executable(test_topKCoreDecompostion ${TEST_DIR}/topKCoreDecompostion.cpp)
 target_link_libraries(test_topKCoreDecompostion UncertainGraph)
 add_test(NAME test_topKCoreDecompostion COMMAND $<TARGET_FILE:test_topKCoreDecompostion> ${DATA_DIR}/graph1.txt)

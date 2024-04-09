@@ -56,13 +56,16 @@ public:
     UncertainGraph() = default;
     UncertainGraph(int _V, int _maxDegree,
                    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
-        V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize)
+        V(_V),
+        maxDegree(_maxDegree), edges(_edges), answerSize(answerSize)
     {
     }
 
     auto &getVertexNeighbors(int v) { return edges[v]; }
 
     auto &getVertexNeighbors(int v) const { return edges[v]; }
+
+    std::vector<edgeEle> getCommomNeighbors(int u, int v);
 
     int topTauDegree(int v, double tau, std::vector<bool> &deleted)
     {
@@ -79,6 +82,33 @@ public:
             }
         }
         return d;
+    }
+
+    int toptauTriangle(int u, int v, double tau);
+
+    /**
+     * @brief
+     *
+     * @param commonNeighbors common neighbors sorted by probability, the front
+     * element has biggest probability.
+     * @param p
+     * @param tau
+     * @return int
+     */
+    int toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p,
+                       double tau)
+    {
+        if (p < tau)
+            return 0;
+        int count = 0;
+        for (auto [_, q] : commonNeighbors)
+        {
+            p *= q;
+            if (p < tau)
+                break;
+            ++count;
+        }
+        return count;
     }
 
     auto getVertexDegree(int v) const { return edges[v].size(); }

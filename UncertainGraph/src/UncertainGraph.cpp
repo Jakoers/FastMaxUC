@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <iostream>
 
+#include <set>
+
 #include <algorithm>
 
 using namespace GraphNameSpace;
@@ -11,6 +13,7 @@ using std::cerr;
 using std::cout;
 using std::endl;
 
+using std::set;
 using std::vector;
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
@@ -56,6 +59,37 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
     }
 
     return UncertainGraph(V, maxDegree, std::move(edges), answerSize);
+}
+
+std::vector<edgeEle> UncertainGraph::getCommomNeighbors(int u, int v)
+{
+    auto uNeibr = getVertexNeighbors(u);
+    auto vNeibr = getVertexNeighbors(v);
+    std::sort(uNeibr.begin(), uNeibr.end(),
+              [](edgeEle a, edgeEle b) { return a.v < b.v; });
+    std::sort(vNeibr.begin(), vNeibr.end(),
+              [](edgeEle a, edgeEle b) { return a.v < b.v; });
+
+    vector<edgeEle> commonNeighbours;
+    for (auto it = uNeibr.begin(), jt = vNeibr.begin();
+         it != uNeibr.end() && jt != vNeibr.end();)
+    {
+        auto un = it->v;
+        auto vn = jt->v;
+        if (un == vn)
+        {
+            commonNeighbours.emplace_back(un, it->p * jt->p);
+            ++it;
+            ++jt;
+        }
+        else if (un < vn)
+            ++it;
+        else
+            ++jt;
+    }
+
+    // std::sort(commonNeighbours.begin(), commonNeighbours.end());
+    return commonNeighbours;
 }
 
 vector<int> UncertainGraph::topKTauCore(int k, double tau)
@@ -133,6 +167,90 @@ vector<int> UncertainGraph::topKTauCore(int k, double tau)
             newVertices.push_back(i);
     }
     inducedByVertice(newVertices);
+    return newVertices;
+}
+
+int UncertainGraph::toptauTriangle(int u, int v, double tau)
+{
+    auto tempit = isNeighbor(u, v);
+    if (tempit == edges[u].end())
+        return 0;
+    auto commonNeighbours = getCommomNeighbors(u, v);
+    sort(commonNeighbours.begin(), commonNeighbours.end());
+    return toptauTriangle(commonNeighbours, tempit->p, tau);
+}
+
+std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
+{
+    set<std::pair<int, int>> redoqueue;
+
+    for (auto v = 1; v < V; v++)
+    {
+        for (auto it = edges[v].begin(); it != edges[v].end();)
+        {
+            auto [u, p] = *it;
+            if (u < v)
+            {
+                it++;
+                continue;
+            }
+            auto cn = getCommomNeighbors(v, u);
+            std::sort(cn.begin(), cn.begin());
+            if (toptauTriangle(cn, p, tau) < k)
+            {
+                it = deleteEdge(v, it);
+                deleteEdge(u, v);
+                for (auto [w, _] : cn)
+                {
+                    if (w < v)
+                        redoqueue.emplace(w, v);
+                    else
+                        redoqueue.emplace(v, w);
+                    if (w < u)
+                        redoqueue.emplace(w, u);
+                    else
+                        redoqueue.emplace(u, w);
+                }
+            }
+            else
+                it++;
+        }
+    }
+
+    while (!redoqueue.empty())
+    {
+        auto [u, v] = *redoqueue.begin();
+        redoqueue.erase(redoqueue.begin());
+        auto it = isNeighbor(u, v);
+        if (it == edges[u].end())
+            continue;
+        auto cn = getCommomNeighbors(u, v);
+        std::sort(cn.begin(), cn.end());
+        if (toptauTriangle(cn, it->p, tau) < k)
+        {
+            deleteEdge(u, it);
+            deleteEdge(v, u);
+            for (auto [w, _] : cn)
+            {
+                if (w < v)
+                    redoqueue.emplace(w, v);
+                else
+                    redoqueue.emplace(v, w);
+                if (w < u)
+                    redoqueue.emplace(w, u);
+                else
+                    redoqueue.emplace(u, w);
+            }
+        }
+    }
+
+    vector<int> newVertices;
+    for (int i = 1; i < V; i++)
+    {
+        if (edges[i].size() >= k)
+            newVertices.push_back(i);
+    }
+
     return newVertices;
 }
 
