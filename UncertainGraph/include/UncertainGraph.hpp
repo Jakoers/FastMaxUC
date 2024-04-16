@@ -38,6 +38,9 @@ struct EdgeEle_equal
 class UncertainGraph
 {
     friend UncertainGraph readFromFile(std::string_view filename);
+    // friend UncertainGraph readFromFile_b(std::string_view filename);
+    friend void           saveToFile(const UncertainGraph &g,
+                                       std::string_view      filename);
 
 public:
     std::vector<std::vector<edgeEle>> edges;
@@ -214,5 +217,8 @@ public:
 };
 
 UncertainGraph readFromFile(std::string_view filename);
+
+UncertainGraph readFromFile_b(std::string_view fileName);
+void           saveToFile(const UncertainGraph &g, std::string_view filename);
 
 } // namespace GraphNameSpace

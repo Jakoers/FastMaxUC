@@ -25,6 +25,9 @@ target_link_libraries(MaximumKTauClique algo)
 add_executable(dataProcess ${SOURCR_DIR}/dataProcess.cpp)
 target_link_libraries(dataProcess UncertainGraph)
 
+add_executable(savetoFile ${SOURCR_DIR}/savetoFile.cpp)
+target_link_libraries(savetoFile UncertainGraph)
+
 add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
 target_link_libraries(test_KTauClique algo)
 

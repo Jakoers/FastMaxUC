@@ -18,47 +18,125 @@ using std::vector;
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
-    auto f = fopen(fileName.data(), "r");
+    int                     V, answerSize, maxDegree;
+    vector<vector<edgeEle>> edges;
+
+    auto suffixBegin = fileName.find('.');
+    if (fileName.substr(suffixBegin + 1) == "bin")
+    {
+        auto f = fopen(fileName.data(), "rb");
+        if (f == NULL)
+        {
+            std::cerr << "Could not open file: " << fileName << std::endl;
+            exit(1);
+        }
+
+        fread(&V, sizeof(V), 1, f);
+        edges.resize(V);
+
+        for (auto i = 1; i < V; i++)
+        {
+            std::size_t n;
+            fread(&n, sizeof(n), 1, f);
+            edges[i].resize(n);
+            fread(edges[i].data(), sizeof(edgeEle), n, f);
+        }
+
+        fread(&(maxDegree), sizeof(maxDegree), 1, f);
+        fwrite(&(answerSize), sizeof(answerSize), 1, f);
+        fclose(f);
+    }
+    else
+    {
+        auto f = fopen(fileName.data(), "r");
+        if (f == NULL)
+        {
+            std::cerr << "Could not open file: " << fileName << std::endl;
+            exit(1);
+        }
+
+        char buffer[128];
+        fgets(buffer, 128, f);
+        int  maximumVertexID, E;
+        auto readCount =
+            sscanf(buffer, "%d %d %d", &maximumVertexID, &E, &answerSize);
+        if (readCount == 2)
+            answerSize = -1;
+        V = maximumVertexID + 1;
+        vector<int> degrees(V);
+        // vector<vector<edgeEle>> edges(V);
+        edges.resize(V);
+
+        for (auto i = 0; i < E; i++)
+        {
+            int    u, v;
+            double p;
+            fgets(buffer, 128, f);
+            sscanf(buffer, "%d %d %lf", &u, &v, &p);
+            if (u == v)
+                continue;
+            edges[u].emplace_back(v, p);
+            edges[v].emplace_back(u, p);
+            ++degrees[u];
+            ++degrees[v];
+        }
+        fclose(f);
+
+        maxDegree = *std::max_element(degrees.begin(), degrees.end());
+
+        for (auto &row : edges)
+        {
+            std::sort(row.begin(), row.end());
+        }
+    }
+
+    return UncertainGraph(V, maxDegree, std::move(edges), answerSize);
+}
+
+UncertainGraph GraphNameSpace::readFromFile_b(std::string_view fileName)
+{
+    auto f = fopen(fileName.data(), "rb");
     if (f == NULL)
     {
         std::cerr << "Could not open file: " << fileName << std::endl;
         exit(1);
     }
 
-    char buffer[128];
-    fgets(buffer, 128, f);
-    int  maximumVertexID, V, E, answerSize;
-    auto readCount =
-        sscanf(buffer, "%d %d %d", &maximumVertexID, &E, &answerSize);
-    if (readCount == 2)
-        answerSize = -1;
-    V = maximumVertexID + 1;
-    vector<int>             degrees(V);
+    int V;
+    fread(&V, sizeof(V), 1, f);
     vector<vector<edgeEle>> edges(V);
 
-    for (auto i = 0; i < E; i++)
+    for (auto i = 1; i < V; i++)
     {
-        int    u, v;
-        double p;
-        fgets(buffer, 128, f);
-        sscanf(buffer, "%d %d %lf", &u, &v, &p);
-        if (u == v)
-            continue;
-        edges[u].emplace_back(v, p);
-        edges[v].emplace_back(u, p);
-        ++degrees[u];
-        ++degrees[v];
+        std::size_t n;
+        fread(&n, sizeof(n), 1, f);
+        edges[i].resize(n);
+        fread(edges[i].data(), sizeof(edgeEle), n, f);
     }
+
+    int maxDegree, answerSize;
+    fread(&(maxDegree), sizeof(maxDegree), 1, f);
+    fwrite(&(answerSize), sizeof(answerSize), 1, f);
     fclose(f);
 
-    auto maxDegree = *std::max_element(degrees.begin(), degrees.end());
-
-    for (auto &row : edges)
-    {
-        std::sort(row.begin(), row.end());
-    }
-
     return UncertainGraph(V, maxDegree, std::move(edges), answerSize);
+}
+
+void GraphNameSpace::saveToFile(const UncertainGraph &g,
+                                std::string_view      filename)
+{
+    auto f = fopen(filename.data(), "wb");
+    fwrite(&(g.V), sizeof(g.V), 1, f);
+    for (auto i = 1; i < g.V; i++)
+    {
+        auto n = g.edges[i].size();
+        fwrite(&n, sizeof(n), 1, f);
+        fwrite(g.edges[i].data(), sizeof(edgeEle), n, f);
+    }
+    fwrite(&(g.maxDegree), sizeof(g.maxDegree), 1, f);
+    fwrite(&(g.answerSize), sizeof(g.answerSize), 1, f);
+    fclose(f);
+    return;
 }
 
 std::vector<edgeEle> UncertainGraph::getCommomNeighbors(int u, int v)
