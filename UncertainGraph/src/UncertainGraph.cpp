@@ -43,7 +43,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         }
 
         fread(&(maxDegree), sizeof(maxDegree), 1, f);
-        fwrite(&(answerSize), sizeof(answerSize), 1, f);
+        fread(&(answerSize), sizeof(answerSize), 1, f);
         fclose(f);
     }
     else
