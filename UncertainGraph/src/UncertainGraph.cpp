@@ -20,6 +20,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
     int                     V, answerSize, maxDegree;
     vector<vector<edgeEle>> edges;
+    std::size_t             unusedVar;
 
     auto suffixBegin = fileName.find('.');
     if (fileName.substr(suffixBegin + 1) == "bin")
@@ -31,19 +32,19 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 
-        fread(&V, sizeof(V), 1, f);
+        unusedVar = fread(&V, sizeof(V), 1, f);
         edges.resize(V);
 
         for (auto i = 1; i < V; i++)
         {
             std::size_t n;
-            fread(&n, sizeof(n), 1, f);
+            unusedVar = fread(&n, sizeof(n), 1, f);
             edges[i].resize(n);
-            fread(edges[i].data(), sizeof(edgeEle), n, f);
+            unusedVar = fread(edges[i].data(), sizeof(edgeEle), n, f);
         }
 
-        fread(&(maxDegree), sizeof(maxDegree), 1, f);
-        fread(&(answerSize), sizeof(answerSize), 1, f);
+        unusedVar = fread(&(maxDegree), sizeof(maxDegree), 1, f);
+        unusedVar = fread(&(answerSize), sizeof(answerSize), 1, f);
         fclose(f);
     }
     else
@@ -55,8 +56,14 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 
-        char buffer[128];
-        fgets(buffer, 128, f);
+        char  buffer[128];
+        char *ptr;
+        ptr = fgets(buffer, 128, f);
+        if (ptr != buffer)
+        {
+            cerr << "error in readFromFile" << endl;
+            exit(1);
+        }
         int  maximumVertexID, E;
         auto readCount =
             sscanf(buffer, "%d %d %d", &maximumVertexID, &E, &answerSize);
@@ -71,7 +78,12 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         {
             int    u, v;
             double p;
-            fgets(buffer, 128, f);
+            ptr = fgets(buffer, 128, f);
+            if (ptr != buffer)
+            {
+                cerr << "error in readFromFile" << endl;
+                exit(1);
+            }
             sscanf(buffer, "%d %d %lf", &u, &v, &p);
             if (u == v)
                 continue;
@@ -102,20 +114,22 @@ UncertainGraph GraphNameSpace::readFromFile_b(std::string_view fileName)
         exit(1);
     }
 
-    int V;
-    fread(&V, sizeof(V), 1, f);
+    std::size_t unusedVar;
+    int         V;
+    unusedVar = fread(&V, sizeof(V), 1, f);
     vector<vector<edgeEle>> edges(V);
 
+    // 先保存度数，再保存边，减少IO次数
     for (auto i = 1; i < V; i++)
     {
         std::size_t n;
-        fread(&n, sizeof(n), 1, f);
+        unusedVar = fread(&n, sizeof(n), 1, f);
         edges[i].resize(n);
-        fread(edges[i].data(), sizeof(edgeEle), n, f);
+        unusedVar = fread(edges[i].data(), sizeof(edgeEle), n, f);
     }
 
     int maxDegree, answerSize;
-    fread(&(maxDegree), sizeof(maxDegree), 1, f);
+    unusedVar = fread(&(maxDegree), sizeof(maxDegree), 1, f);
     fwrite(&(answerSize), sizeof(answerSize), 1, f);
     fclose(f);
 
@@ -273,7 +287,7 @@ std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
                 continue;
             }
             auto cn = getCommomNeighbors(v, u);
-            std::sort(cn.begin(), cn.begin());
+            std::sort(cn.begin(), cn.end());
             if (toptauTriangle(cn, p, tau) < k)
             {
                 it = deleteEdge(v, it);
@@ -284,6 +298,7 @@ std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
                         redoqueue.emplace(w, v);
                     else
                         redoqueue.emplace(v, w);
+
                     if (w < u)
                         redoqueue.emplace(w, u);
                     else
@@ -314,6 +329,7 @@ std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
                     redoqueue.emplace(w, v);
                 else
                     redoqueue.emplace(v, w);
+
                 if (w < u)
                     redoqueue.emplace(w, u);
                 else
@@ -329,6 +345,7 @@ std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
             newVertices.push_back(i);
     }
 
+    // inducedByVertice(newVertices);
     return newVertices;
 }
 
