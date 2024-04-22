@@ -7,6 +7,8 @@ using std::cout;
 using std::endl;
 using std::fstream;
 
+#include <algorithm>
+
 using namespace GraphNameSpace;
 
 using std::vector;
@@ -45,9 +47,15 @@ int main(int argc, char *argv[])
     }
 
     auto g = readFromFile(argv[1]);
+    for (auto &e : g.edges)
+    {
+        std::sort(e.begin(), e.end(),
+                  [](edgeEle a, edgeEle b) { return a.v < b.v; });
+    }
+    g.sortFlag = UncertainGraph::SortBy::sortByVertexID;
 
-    auto gt = g;
-    cout << isKTauClique(g, {184, 145, 185, 180, 144, 183, 195, 182}, 8, 0.01)
+    // auto gt = g;
+    cout << isKTauClique(g, {3165, 2539, 2317, 3099, 3118, 2506, 2516}, 7, 0.01)
          << "\n"
          << endl;
     return 0;
