@@ -175,6 +175,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     colorStartTime = clock();
     g.coloring(degenOrder);
 
+    // TODO: 每次core、truss生成后重新计算candidate
     CanSet_t candidate;
     for (auto v : degenOrder)
     {
@@ -205,7 +206,16 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         lowerbound        = h.size() + 1;
         vertices          = g.topKTauCore(lowerbound - 1, tau);
     }
+    // vertices             = g.topKtauTruss(lowerbound - 2, tau);
     verticeSize_beforeBB = vertices.size();
+    candidate.clear();
+    for (auto v : vertices)
+    {
+        candidate.emplace_back(v, 1);
+    }
+    std::sort(candidate.begin(), candidate.end(),
+              [&g](const CanSetEle a, const CanSetEle b)
+              { return g.color[a.vertex] > g.color[b.vertex]; });
 
     BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)
