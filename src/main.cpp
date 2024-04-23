@@ -125,13 +125,15 @@ int main(int argc, char *argv[])
     cout << "kTauCore:\t"
          << (degenStartTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "degenerate:\t"
-         << (DAGStartTime - degenStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "changedtoDAG:\t"
-         << (colorStartTime - DAGStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+         << (colorStartTime - degenStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "coloring:\t"
-         << (HeurStartTime - colorStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "Heuristic:\t"
-         << (BBStartTime - HeurStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+         << (HeurStartTime1 - colorStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "Heuristic1:\t"
+         << (HeurStartTime2 - HeurStartTime1) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "Heuristic2:\t"
+         << (trussStartTime - HeurStartTime2) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+    cout << "trussReduce:\t"
+         << (BBStartTime - trussStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "Branch&Bound:\t"
          << (BBEndTime - BBStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << "total time:\t" << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC

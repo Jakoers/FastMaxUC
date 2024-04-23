@@ -9,9 +9,10 @@ std::vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau);
 
 extern std::clock_t preStartTime;
 extern std::clock_t degenStartTime;
-extern std::clock_t DAGStartTime;
 extern std::clock_t colorStartTime;
-extern std::clock_t HeurStartTime;
+extern std::clock_t HeurStartTime1;
+extern std::clock_t HeurStartTime2;
+extern std::clock_t trussStartTime;
 extern std::clock_t BBStartTime;
 extern std::clock_t BBEndTime;
 

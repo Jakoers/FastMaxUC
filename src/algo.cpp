@@ -15,9 +15,10 @@ namespace GraphNameSpace
 {
 std::clock_t preStartTime;
 std::clock_t degenStartTime;
-std::clock_t DAGStartTime;
 std::clock_t colorStartTime;
-std::clock_t HeurStartTime;
+std::clock_t HeurStartTime1;
+std::clock_t HeurStartTime2;
+std::clock_t trussStartTime;
 std::clock_t BBStartTime;
 std::clock_t BBEndTime;
 size_t       HeuristicSize;
@@ -170,19 +171,16 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     verticeSize_reduced = vertices.size();
     degenStartTime      = clock();
     auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
-    DAGStartTime        = clock();
-    // g.toDAG(degenOrder);
-    colorStartTime = clock();
+    colorStartTime      = clock();
     g.coloring(degenOrder);
 
+    HeurStartTime1 = clock();
     // TODO: 每次core、truss生成后重新计算candidate
     CanSet_t candidate;
     for (auto v : degenOrder)
     {
         candidate.emplace_back(v, 1);
     }
-
-    HeurStartTime = clock();
     auto h        = generateHeuristicSoltion(g, tau, candidate);
     HeuristicSize = h.size();
 
@@ -194,6 +192,8 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         lowerbound        = HeuristicSize + 1;
         vertices          = g.topKTauCore(lowerbound - 1, tau);
     }
+
+    HeurStartTime2 = clock();
     std::sort(candidate.begin(), candidate.end(),
               [&g](const CanSetEle a, const CanSetEle b)
               { return g.color[a.vertex] > g.color[b.vertex]; });
@@ -206,8 +206,14 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         lowerbound        = h.size() + 1;
         vertices          = g.topKTauCore(lowerbound - 1, tau);
     }
-    // vertices             = g.topKtauTruss(lowerbound - 2, tau);
+
+    trussStartTime = clock();
+
+    vertices             = g.topKtauTruss(lowerbound - 2, tau);
     verticeSize_beforeBB = vertices.size();
+    
+
+    BBStartTime = clock();
     candidate.clear();
     for (auto v : vertices)
     {
@@ -217,7 +223,6 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
               [&g](const CanSetEle a, const CanSetEle b)
               { return g.color[a.vertex] > g.color[b.vertex]; });
 
-    BBStartTime = clock();
     for (auto it = candidate.begin(); it != candidate.end();)
     {
         if (candidate.size() < lowerbound)
