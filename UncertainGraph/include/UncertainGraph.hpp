@@ -39,10 +39,15 @@ class UncertainGraph
 {
     friend UncertainGraph readFromFile(std::string_view filename);
     // friend UncertainGraph readFromFile_b(std::string_view filename);
-    friend void           saveToFile(const UncertainGraph &g,
-                                       std::string_view      filename);
+    friend void saveToFile(const UncertainGraph &g, std::string_view filename);
 
 public:
+    enum class SortBy
+    {
+        sortByProbability,
+        sortByVertexID
+    };
+
     std::vector<std::vector<edgeEle>> edges;
 
     int V;
@@ -53,14 +58,13 @@ public:
     std::vector<int> topkCoreNumber;
     std::vector<int> color;
     int              answerSize;
-
-    // using edgeEle = std::pair<int, double>;
+    SortBy           sortFlag;
 
     UncertainGraph() = default;
     UncertainGraph(int _V, int _maxDegree,
                    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
-        V(_V),
-        maxDegree(_maxDegree), edges(_edges), answerSize(answerSize)
+        V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
+        sortFlag(SortBy::sortByProbability)
     {
     }
 
@@ -68,7 +72,15 @@ public:
 
     auto &getVertexNeighbors(int v) const { return edges[v]; }
 
-    std::vector<edgeEle> getCommomNeighbors(int u, int v);
+    /**
+     * @brief Get vertex u and v's common neighbors. sortFlag should be
+     * sortByVertexID.
+     *
+     * @param u
+     * @param v
+     * @return std::vector<edgeEle>
+     */
+    std::vector<edgeEle> getCommomNeighbors(int u, int v) const;
 
     int topTauDegree(int v, double tau, std::vector<bool> &deleted)
     {
@@ -92,8 +104,8 @@ public:
     /**
      * @brief
      *
-     * @param commonNeighbors common neighbors sorted by probability, the front
-     * element has biggest probability.
+     * @param commonNeighbors Common neighbors are sorted in descending order of
+     * probability.
      * @param p
      * @param tau
      * @return int
@@ -167,10 +179,10 @@ public:
             else
             {
                 int newDegree = 0;
-                for (auto e : edges[i])
+                for (auto &e : edges[i])
                 {
                     if (!deleted[e.v])
-                        edges[i][newDegree++] = e;
+                        edges[i][newDegree++] = std::move(e);
                 }
                 edges[i].resize(newDegree);
                 newMaxDegree = std::max(newMaxDegree, newDegree);
@@ -187,38 +199,29 @@ public:
      * @return vector<edgeEle>::iterator
      * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
+    constexpr std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
     {
+        // 二分搜索的效果不好
         auto it = edges[v].begin();
         auto e  = edges[v].end();
         while (it != e)
         {
             if (it->v == u)
-                return it;
+                break;
             ++it;
         }
 
         return it;
     }
 
-    std::vector<edgeEle>::const_iterator isNeighbor(int v, int u) const noexcept
+    constexpr std::vector<edgeEle>::const_iterator
+        isNeighbor(int v, int u) const noexcept
     {
-        auto it = edges[v].begin();
-        auto e  = edges[v].end();
-        while (it != e)
-        {
-            if (it->v == u)
-                return it;
-            ++it;
-        }
-
-        return it;
+        return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
     }
 };
 
 UncertainGraph readFromFile(std::string_view filename);
-
-UncertainGraph readFromFile_b(std::string_view fileName);
 void           saveToFile(const UncertainGraph &g, std::string_view filename);
 
 } // namespace GraphNameSpace
