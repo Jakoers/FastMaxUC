@@ -2,6 +2,7 @@
 
 #include <string_view>
 #include <vector>
+#include <numeric>
 
 namespace GraphNameSpace
 {
@@ -59,6 +60,7 @@ public:
     std::vector<int> color;
     int              answerSize;
     SortBy           sortFlag;
+    std::vector<int> vertices;
 
     UncertainGraph() = default;
     UncertainGraph(int _V, int _maxDegree,
@@ -66,6 +68,8 @@ public:
         V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
         sortFlag(SortBy::sortByProbability)
     {
+        vertices.resize(V);
+        std::iota(vertices.begin(), vertices.end(), 1);
     }
 
     auto &getVertexNeighbors(int v) { return edges[v]; }
@@ -82,7 +86,17 @@ public:
      */
     std::vector<edgeEle> getCommomNeighbors(int u, int v) const;
 
-    int topTauDegree(int v, double tau, std::vector<bool> &deleted)
+    /**
+     * @brief Get vertex v's top tau degree. edges[v] should be sorted in
+     * descending order of probability.
+     *
+     * @param v
+     * @param tau
+     * @param deleted
+     * @return int
+     */
+    int topTauDegree(const int v, const double tau,
+                     const std::vector<bool> &deleted)
     {
         int  d = 0;
         auto q = 1.0;
@@ -128,25 +142,32 @@ public:
 
     auto getVertexDegree(int v) const { return edges[v].size(); }
 
-    std::vector<edgeEle>::iterator deleteEdge(int u, int v)
+    void deleteEdge(int u, int v)
     {
         auto it = isNeighbor(u, v);
-        if (it != edges[u].end())
-            return edges[u].erase(it);
-        return edges[u].end();
+        if (it != edges[u].end() && it->p > 0)
+            it->p = -(it->p);
+        return;
     }
 
-    std::vector<edgeEle>::iterator deleteEdge(int                            u,
-                                              std::vector<edgeEle>::iterator it)
+    void deleteEdge(int u, std::vector<edgeEle>::iterator it)
     {
         if (it != edges[u].end())
-            return edges[u].erase(it);
-        return it;
+            it->p = -(it->p);
+        return;
     }
 
-    std::vector<int> topKTauCore(int k, double tau);
+    /**
+     * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph need
+     * to be sorted in descending order of probability.
+     *
+     * @param k
+     * @param tau
+     * @return std::vector<int>
+     */
+    void topKTauCore(int k, double tau);
 
-    std::vector<int> topKtauTruss(int k, double tau);
+    void topKtauTruss(int k, double tau);
 
     /**
      * @brief
@@ -159,11 +180,12 @@ public:
     std::vector<int> topKCoreDecomposition(int k, double tau,
                                            std::vector<int> &vertices);
 
+    //! warning: This function do not define correctly!
     void toDAG(const std::vector<int> &order);
 
     void coloring(const std::vector<int> &order);
 
-    void inducedByVertice(const std::vector<int> &vertices)
+    void inducedByVertice(std::vector<int> &&vertices)
     {
         std::vector<bool> deleted(V, true);
         for (auto v : vertices)
@@ -172,23 +194,24 @@ public:
         int newMaxDegree = 0;
         for (int i = 1; i < V; ++i)
         {
-            if (deleted[i])
+            // if (deleted[i])
+            // {
+            //     edges[i].clear();
+            // }
+            // else
+            // {
+            int newDegree = 0;
+            for (auto &e : edges[i])
             {
-                edges[i].clear();
+                if (!deleted[e.v])
+                    edges[i][newDegree++] = std::move(e);
             }
-            else
-            {
-                int newDegree = 0;
-                for (auto &e : edges[i])
-                {
-                    if (!deleted[e.v])
-                        edges[i][newDegree++] = std::move(e);
-                }
-                edges[i].resize(newDegree);
-                newMaxDegree = std::max(newMaxDegree, newDegree);
-            }
+            edges[i].resize(newDegree);
+            newMaxDegree = std::max(newMaxDegree, newDegree);
+            // }
         }
-        maxDegree = newMaxDegree;
+        maxDegree      = newMaxDegree;
+        this->vertices = vertices;
     }
 
     /**

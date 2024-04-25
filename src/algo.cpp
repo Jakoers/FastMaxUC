@@ -167,10 +167,10 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
 {
     preStartTime = clock();
 
-    auto vertices       = g.topKTauCore(k - 1, tau);
-    verticeSize_reduced = vertices.size();
+    g.topKTauCore(k - 1, tau);
+    verticeSize_reduced = g.vertices.size();
     degenStartTime      = clock();
-    auto degenOrder     = g.topKCoreDecomposition(k, tau, vertices);
+    auto degenOrder     = g.topKCoreDecomposition(k, tau, g.vertices);
     colorStartTime      = clock();
     g.coloring(degenOrder);
 
@@ -190,7 +190,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         maximumKTauClique = h;
         lowerbound        = HeuristicSize + 1;
-        vertices          = g.topKTauCore(lowerbound - 1, tau);
+        g.topKTauCore(lowerbound - 1, tau);
     }
 
     HeurStartTime2 = clock();
@@ -204,18 +204,17 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         maximumKTauClique = h;
         HeuristicSize     = h.size();
         lowerbound        = h.size() + 1;
-        vertices          = g.topKTauCore(lowerbound - 1, tau);
+        g.topKTauCore(lowerbound - 1, tau);
     }
 
     trussStartTime = clock();
 
-    vertices             = g.topKtauTruss(lowerbound - 2, tau);
-    verticeSize_beforeBB = vertices.size();
-    
+    g.topKtauTruss(lowerbound - 2, tau);
+    verticeSize_beforeBB = g.vertices.size();
 
     BBStartTime = clock();
     candidate.clear();
-    for (auto v : vertices)
+    for (auto v : g.vertices)
     {
         candidate.emplace_back(v, 1);
     }
