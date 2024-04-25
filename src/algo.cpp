@@ -210,10 +210,9 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     trussStartTime = clock();
 
     vertices             = g.topKtauTruss(lowerbound - 2, tau);
-    verticeSize_beforeBB = vertices.size();
-    
 
-    BBStartTime = clock();
+    BBStartTime          = clock();
+    verticeSize_beforeBB = vertices.size();
     candidate.clear();
     for (auto v : vertices)
     {

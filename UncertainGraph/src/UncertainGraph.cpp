@@ -269,15 +269,31 @@ std::vector<int> UncertainGraph::topKtauTruss(int k, double tau)
                 deleteEdge(u, v);
                 for (auto [w, _] : cn)
                 {
-                    if (w < v)
-                        redoqueue.emplace_back(w, v);
-                    else
-                        redoqueue.emplace_back(v, w);
+                    // if (w < v)
+                    //     redoqueue.emplace_back(w, v);
+                    // else
+                    //     redoqueue.emplace_back(v, w);
 
-                    if (w < u)
+                    // if (w < u)
+                    //     redoqueue.emplace_back(w, u);
+                    // else
+                    //     redoqueue.emplace_back(u, w);
+                    if (w < v)
+                    {
+                        redoqueue.emplace_back(w, v);
                         redoqueue.emplace_back(w, u);
-                    else
-                        redoqueue.emplace_back(u, w);
+                    }
+                    else if (w < u)
+                    {
+                        redoqueue.emplace_back(v, w);
+                        // redoqueue.emplace_back(w, u); //这条边还没被遍历
+                    }
+                    // 这两条条边还没被遍历
+                    // else
+                    // {
+                    //     redoqueue.emplace_back(v, w);
+                    //     redoqueue.emplace_back(u, w);
+                    // }
                 }
             }
             else
