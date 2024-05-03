@@ -170,7 +170,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     g.topKTauCore(k - 1, tau);
     verticeSize_reduced = g.vertices.size();
     degenStartTime      = clock();
-    auto degenOrder     = g.topKCoreDecomposition(k, tau, g.vertices);
+    auto degenOrder     = g.topKCoreDecomposition(k - 1, tau, g.vertices);
     colorStartTime      = clock();
     g.coloring(degenOrder);
 
@@ -188,7 +188,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     auto         lowerbound = k;
     if (HeuristicSize >= lowerbound)
     {
-        maximumKTauClique = h;
+        maximumKTauClique = std::move(h);
         lowerbound        = HeuristicSize + 1;
         g.topKTauCore(lowerbound - 1, tau);
     }
@@ -201,9 +201,9 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     h = generateHeuristicSoltion(g, tau, candidate);
     if (h.size() >= lowerbound)
     {
-        maximumKTauClique = h;
         HeuristicSize     = h.size();
         lowerbound        = h.size() + 1;
+        maximumKTauClique = std::move(h);
         g.topKTauCore(lowerbound - 1, tau);
     }
 
