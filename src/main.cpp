@@ -1,4 +1,5 @@
 #include "algo.hpp"
+#include "tools.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -11,47 +12,7 @@ using namespace GraphNameSpace;
 
 using std::vector;
 
-// void testGenColor(std::fstream &f)
-// {
-//     auto g     = buildFromFile_uncertain(f);
-//     auto order = getDegeneracyOrder(g.toTopkTauCore(1, 0.0), 0.0);
-//     auto color = getColor(g, order);
-//     for (auto v : order)
-//     {
-//         cout << v << " color:" << color[v] << "\n";
-//     }
-//     cout << endl;
-// }
 
-bool isKTauClique(UncertainGraph &g, vector<int> &vertices, int k, double tau)
-{
-    auto n = vertices.size();
-    if (n < k)
-        return false;
-
-    auto p = 1.0;
-    for (auto it = vertices.begin(); it != vertices.end(); it++)
-    {
-        for (auto jt = std::next(it); jt != vertices.end(); jt++)
-        {
-            if (auto kt = g.isNeighbor(*it, *jt); kt != g.edges[*it].end())
-            {
-                p *= kt->p;
-                if (p < tau)
-                    return false;
-            }
-            else if (kt = g.isNeighbor(*jt, *it); kt != g.edges[*jt].end())
-            {
-                p *= kt->p;
-                if (p < tau)
-                    return false;
-            }
-            else
-                return false;
-        }
-    }
-    return true;
-}
 
 int main(int argc, char *argv[])
 {
@@ -60,13 +21,6 @@ int main(int argc, char *argv[])
         cout << "need file name" << endl;
         return -1;
     }
-
-    // auto f = fopen(argv[1], "r");
-    // if (f == NULL)
-    // {
-    //     std::cerr << "Could not open file: " << argv[1] << std::endl;
-    //     return -1;
-    // }
 
     auto readBegin = clock();
     auto g         = readFromFile(argv[1]);
