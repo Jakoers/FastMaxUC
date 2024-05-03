@@ -156,38 +156,38 @@ void UncertainGraph::topKTauCore(int k, double tau)
     topkTauDegree = vector<int>(V, 0);
 
     // 筛掉小于tau的边和数量不够的点
-    for (auto i = 1; i < V; ++i)
+    for (auto v : vertices)
     {
-        if (!edges[i].empty() && edges[i].back().p < tau)
+        if (!edges[v].empty() && edges[v].back().p < tau)
         {
-            for (int size = edges[i].size(); size >= 0; size--)
+            for (int size = edges[v].size(); size >= 0; size--)
             {
-                if (edges[i][size - 1].p > tau)
+                if (edges[v][size - 1].p > tau)
                 {
-                    edges[i].resize(size);
+                    edges[v].resize(size);
                     break;
                 }
             }
         }
 
-        if (edges[i].size() < k)
-            deleted[i] = true;
+        if (edges[v].size() < k)
+            deleted[v] = true;
     }
 
     vector<int> deleteq;
-    for (auto i = 1; i < V; i++)
+    for (auto v : vertices)
     {
-        if (deleted[i])
+        if (deleted[v])
             continue;
-        auto d = topTauDegree(i, tau, deleted);
+        auto d = topTauDegree(v, tau, deleted);
         if (d < k)
         {
-            deleted[i] = true;
-            deleteq.push_back(i);
+            deleted[v] = true;
+            deleteq.push_back(v);
         }
         else
         {
-            topkTauDegree[i] = d;
+            topkTauDegree[v] = d;
         }
     }
 
@@ -216,10 +216,22 @@ void UncertainGraph::topKTauCore(int k, double tau)
 
     vector<int> newVertices;
     newVertices.reserve(V);
-    for (auto i = 1; i < V; ++i)
+    for (auto v : vertices)
     {
-        if (!deleted[i])
-            newVertices.push_back(i);
+        if (!deleted[v])
+            newVertices.push_back(v);
+    }
+    inducedByVertice(std::move(newVertices));
+    return;
+}
+
+void UncertainGraph::topKTauCore_fast(int k)
+{
+    vector<int> newVertices;
+    for (auto v : vertices)
+    {
+        if (topkTauDegree[v] >= k)
+            newVertices.push_back(v);
     }
     inducedByVertice(std::move(newVertices));
     return;
@@ -241,8 +253,10 @@ void UncertainGraph::topKtauTruss(int k, double tau)
 
     if (sortFlag == SortBy::sortByProbability)
     {
-        for (auto &e : edges)
+        // for (auto &e : edges)
+        for (auto v : vertices)
         {
+            auto &e = edges[v];
             std::sort(e.begin(), e.end(),
                       [](edgeEle a, edgeEle b) { return a.v < b.v; });
         }
@@ -291,9 +305,11 @@ void UncertainGraph::topKtauTruss(int k, double tau)
     }
     // cout << "round 1 deleted edges: " << deleteAmount << "\n";
 
-    for (auto &e : edges)
+    // for (auto &e : edges)
+    for (auto v : vertices)
     {
-        auto size = 0;
+        auto &e    = edges[v];
+        auto  size = 0;
         for (auto &ele : e)
         {
             if (ele.p > 0)
@@ -340,20 +356,6 @@ void UncertainGraph::topKtauTruss(int k, double tau)
             }
         }
     }
-    // cout << "round 2 deleted edges: " << deleteAmount << "\n";
-
-    // vector<int> newVertices;
-    // for (int i = 1; i < V; i++)
-    // {
-    //     if (edges[i].size() >= k)
-    //         newVertices.push_back(i);
-    // }
-
-    // for (auto &e : edges)
-    // {
-    //     std::sort(e.begin(), e.end());
-    // }
-    // sortFlag = SortBy::sortByProbability;
 
     vector<int> newVertices;
     for (auto v : vertices)

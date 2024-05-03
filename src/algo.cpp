@@ -190,7 +190,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
     {
         maximumKTauClique = std::move(h);
         lowerbound        = HeuristicSize + 1;
-        g.topKTauCore(lowerbound - 1, tau);
+        g.topKTauCore_fast(lowerbound - 1);
     }
 
     HeurStartTime2 = clock();
@@ -204,7 +204,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
         HeuristicSize     = h.size();
         lowerbound        = h.size() + 1;
         maximumKTauClique = std::move(h);
-        g.topKTauCore(lowerbound - 1, tau);
+        g.topKTauCore_fast(lowerbound - 1);
     }
 
     trussStartTime = clock();

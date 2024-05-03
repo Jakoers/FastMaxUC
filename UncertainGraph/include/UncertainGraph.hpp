@@ -68,8 +68,9 @@ public:
         V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
         sortFlag(SortBy::sortByProbability)
     {
-        vertices.resize(V);
+        vertices.resize(V - 1);
         std::iota(vertices.begin(), vertices.end(), 1);
+        topkCoreNumber.resize(0);
     }
 
     auto &getVertexNeighbors(int v) { return edges[v]; }
@@ -167,6 +168,8 @@ public:
      */
     void topKTauCore(int k, double tau);
 
+    void topKTauCore_fast(int k);
+
     void topKtauTruss(int k, double tau);
 
     /**
@@ -185,33 +188,26 @@ public:
 
     void coloring(const std::vector<int> &order);
 
-    void inducedByVertice(std::vector<int> &&vertices)
+    void inducedByVertice(std::vector<int> &&verticesRemain)
     {
-        std::vector<bool> deleted(V, true);
-        for (auto v : vertices)
-            deleted[v] = false;
+        std::vector<bool> remain(V, false);
+        for (auto v : verticesRemain)
+            remain[v] = true;
 
         int newMaxDegree = 0;
-        for (int i = 1; i < V; ++i)
+        for (auto i : verticesRemain)
         {
-            // if (deleted[i])
-            // {
-            //     edges[i].clear();
-            // }
-            // else
-            // {
             int newDegree = 0;
             for (auto &e : edges[i])
             {
-                if (!deleted[e.v])
+                if (remain[e.v])
                     edges[i][newDegree++] = std::move(e);
             }
             edges[i].resize(newDegree);
             newMaxDegree = std::max(newMaxDegree, newDegree);
-            // }
         }
         maxDegree      = newMaxDegree;
-        this->vertices = vertices;
+        this->vertices = verticesRemain;
     }
 
     /**
