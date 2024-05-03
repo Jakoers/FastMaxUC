@@ -230,7 +230,7 @@ void UncertainGraph::topKTauCore_fast(int k)
     vector<int> newVertices;
     for (auto v : vertices)
     {
-        if (topkTauDegree[v] >= k)
+        if (topkCoreNumber[v] >= k)
             newVertices.push_back(v);
     }
     inducedByVertice(std::move(newVertices));
