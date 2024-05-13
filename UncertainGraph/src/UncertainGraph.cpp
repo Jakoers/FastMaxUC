@@ -20,7 +20,6 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
     int                     V, answerSize, maxDegree;
     vector<vector<edgeEle>> edges;
-    std::size_t             unusedVar;
 
     auto suffixBegin = fileName.find('.');
     if (fileName.substr(suffixBegin + 1) == "bin")
@@ -32,7 +31,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 
-        unusedVar = fread(&V, sizeof(V), 1, f);
+        std::size_t unusedVar = fread(&V, sizeof(V), 1, f);
         edges.resize(V);
 
         for (auto i = 1; i < V; i++)
@@ -45,6 +44,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 
         unusedVar = fread(&(maxDegree), sizeof(maxDegree), 1, f);
         unusedVar = fread(&(answerSize), sizeof(answerSize), 1, f);
+        unusedVar++;
         fclose(f);
     }
     else
@@ -150,7 +150,7 @@ vector<edgeEle> UncertainGraph::getCommomNeighbors(int u, int v) const
     return commonNeighbours;
 }
 
-void UncertainGraph::topKTauCore(int k, double tau)
+void UncertainGraph::topKTauCore(size_t k, double tau)
 {
     vector<bool> deleted(V, false);
     topkTauDegree = vector<int>(V, 0);
@@ -179,7 +179,7 @@ void UncertainGraph::topKTauCore(int k, double tau)
     {
         if (deleted[v])
             continue;
-        auto d = topTauDegree(v, tau, deleted);
+        size_t d = topTauDegree(v, tau, deleted);
         if (d < k)
         {
             deleted[v] = true;
@@ -200,7 +200,7 @@ void UncertainGraph::topKTauCore(int k, double tau)
             if (deleted[e.v])
                 continue;
 
-            int d = topTauDegree(e.v, tau, deleted);
+            size_t d = topTauDegree(e.v, tau, deleted);
             if (d < k)
             {
                 deleted[e.v] = true;
@@ -247,7 +247,7 @@ int UncertainGraph::toptauTriangle(int u, int v, double tau)
     return toptauTriangle(commonNeighbours, tempit->p, tau);
 }
 
-void UncertainGraph::topKtauTruss(int k, double tau)
+void UncertainGraph::topKtauTruss(size_t k, double tau)
 {
     vector<std::pair<int, int>> redoqueue;
 
@@ -275,7 +275,7 @@ void UncertainGraph::topKtauTruss(int k, double tau)
 
             auto cn = getCommomNeighbors(v, u);
             std::sort(cn.begin(), cn.end());
-            if (cn.size() < k || toptauTriangle(cn, p, tau) < k)
+            if (cn.size() < k || toptauTriangle(cn, p, tau) < static_cast<int>(k))
             {
                 // deleteAmount++;
                 deleteEdge(v, it);
@@ -330,7 +330,7 @@ void UncertainGraph::topKtauTruss(int k, double tau)
             continue;
         auto cn = getCommomNeighbors(u, v);
         std::sort(cn.begin(), cn.end());
-        if (cn.size() < k || toptauTriangle(cn, it->p, tau) < k)
+        if (cn.size() < k || toptauTriangle(cn, it->p, tau) < static_cast<int>(k))
         {
             deleteEdge(u, it);
             deleteEdge(v, u);
@@ -364,7 +364,7 @@ void UncertainGraph::topKtauTruss(int k, double tau)
         std::sort(e.begin(), e.end());
         if (!e.empty() && e.back().p < 0)
         {
-            auto size = 0;
+            size_t size= 0;
             while (size < e.size() && e[size].p > 0)
                 size++;
             e.resize(size);
@@ -402,7 +402,7 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
 
     for (int coreNum = k; coreNum <= maxDegree; ++coreNum)
     {
-        for (auto i = 0; i != decompositionOrder[coreNum].size(); ++i)
+        for (size_t i = 0; i != decompositionOrder[coreNum].size(); ++i)
         {
             auto v = decompositionOrder[coreNum][i];
             // decompositionOrder[coreNum].pop_back();

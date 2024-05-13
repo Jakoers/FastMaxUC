@@ -49,20 +49,20 @@ public:
         sortByVertexID
     };
 
+    int                               V;
+    int                               maxDegree;
     std::vector<std::vector<edgeEle>> edges;
 
-    int V;
-
-    int              maxDegree;
-    int              degeneracy;
-    std::vector<int> topkTauDegree;
-    std::vector<int> topkCoreNumber;
-    std::vector<int> color;
     int              answerSize;
     SortBy           sortFlag;
     std::vector<int> vertices;
 
-    UncertainGraph() = default;
+    std::vector<int> topkTauDegree;
+    std::vector<int> topkCoreNumber;
+    int              degeneracy;
+    std::vector<int> color;
+
+    UncertainGraph() = delete;
     UncertainGraph(int _V, int _maxDegree,
                    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
         V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
@@ -73,9 +73,69 @@ public:
         topkCoreNumber.resize(0);
     }
 
+    auto getVertexDegree(int v) const { return edges[v].size(); }
+
     auto &getVertexNeighbors(int v) { return edges[v]; }
 
     auto &getVertexNeighbors(int v) const { return edges[v]; }
+
+    void deleteEdge(int u, std::vector<edgeEle>::iterator it)
+    {
+        if (it != edges[u].end())
+            it->p = -(it->p);
+        return;
+    }
+
+    void inducedByVertice(std::vector<int> &&verticesRemain)
+    {
+        std::vector<bool> remain(V, false);
+        for (auto v : verticesRemain)
+            remain[v] = true;
+
+        int newMaxDegree = 0;
+        for (auto i : verticesRemain)
+        {
+            int newDegree = 0;
+            for (auto &e : edges[i])
+            {
+                if (remain[e.v])
+                    edges[i][newDegree++] = std::move(e);
+            }
+            edges[i].resize(newDegree);
+            newMaxDegree = std::max(newMaxDegree, newDegree);
+        }
+        maxDegree      = newMaxDegree;
+        this->vertices = verticesRemain;
+    }
+
+    /**
+     * @brief
+     *
+     * @param v
+     * @param u
+     * @return vector<edgeEle>::iterator
+     * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
+     */
+    constexpr std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
+    {
+        // 二分搜索的效果不好
+        auto it = edges[v].begin();
+        auto e  = edges[v].end();
+        while (it != e)
+        {
+            if (it->v == u)
+                break;
+            ++it;
+        }
+
+        return it;
+    }
+
+    constexpr std::vector<edgeEle>::const_iterator
+        isNeighbor(int v, int u) const noexcept
+    {
+        return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
+    }
 
     /**
      * @brief Get vertex u and v's common neighbors. sortFlag should be
@@ -141,19 +201,10 @@ public:
         return count;
     }
 
-    auto getVertexDegree(int v) const { return edges[v].size(); }
-
     void deleteEdge(int u, int v)
     {
         auto it = isNeighbor(u, v);
         if (it != edges[u].end() && it->p > 0)
-            it->p = -(it->p);
-        return;
-    }
-
-    void deleteEdge(int u, std::vector<edgeEle>::iterator it)
-    {
-        if (it != edges[u].end())
             it->p = -(it->p);
         return;
     }
@@ -166,11 +217,11 @@ public:
      * @param tau
      * @return std::vector<int>
      */
-    void topKTauCore(int k, double tau);
+    void topKTauCore(std::size_t k, double tau);
 
     void topKTauCore_fast(int k);
 
-    void topKtauTruss(int k, double tau);
+    void topKtauTruss(std::size_t k, double tau);
 
     /**
      * @brief
@@ -183,61 +234,10 @@ public:
     std::vector<int> topKCoreDecomposition(int k, double tau,
                                            std::vector<int> &vertices);
 
-    //! warning: This function do not define correctly!
-    void toDAG(const std::vector<int> &order);
-
     void coloring(const std::vector<int> &order);
 
-    void inducedByVertice(std::vector<int> &&verticesRemain)
-    {
-        std::vector<bool> remain(V, false);
-        for (auto v : verticesRemain)
-            remain[v] = true;
-
-        int newMaxDegree = 0;
-        for (auto i : verticesRemain)
-        {
-            int newDegree = 0;
-            for (auto &e : edges[i])
-            {
-                if (remain[e.v])
-                    edges[i][newDegree++] = std::move(e);
-            }
-            edges[i].resize(newDegree);
-            newMaxDegree = std::max(newMaxDegree, newDegree);
-        }
-        maxDegree      = newMaxDegree;
-        this->vertices = verticesRemain;
-    }
-
-    /**
-     * @brief
-     *
-     * @param v
-     * @param u
-     * @return vector<edgeEle>::iterator
-     * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
-     */
-    constexpr std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
-    {
-        // 二分搜索的效果不好
-        auto it = edges[v].begin();
-        auto e  = edges[v].end();
-        while (it != e)
-        {
-            if (it->v == u)
-                break;
-            ++it;
-        }
-
-        return it;
-    }
-
-    constexpr std::vector<edgeEle>::const_iterator
-        isNeighbor(int v, int u) const noexcept
-    {
-        return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
-    }
+    //! warning: This function do not define correctly!
+    void toDAG(const std::vector<int> &order);
 };
 
 UncertainGraph readFromFile(std::string_view filename);

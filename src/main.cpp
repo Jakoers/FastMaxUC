@@ -46,7 +46,7 @@ int main(int argc, char *argv[])
     {
         cout << "wrong answer!\n";
     }
-    if (g.answerSize != -1 && clique.size() != g.answerSize)
+    if (g.answerSize != -1 && clique.size() != static_cast<size_t>(g.answerSize))
     {
         cout << "not maximum clique! Maximum clique size is " << g.answerSize
              << "\n";
