@@ -251,6 +251,7 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
 {
     vector<std::pair<int, int>> redoqueue;
 
+    // auto tt1 = clock();
     if (sortFlag == SortBy::sortByProbability)
     {
         // for (auto &e : edges)
@@ -263,23 +264,50 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
     }
     sortFlag = SortBy::sortByVertexID;
 
-    // std::size_t deleteAmount = 0;
+    // auto tt2 = clock();
     // 大部分的边在这一轮就被删掉了
+    // time_t timeCN = 0; // commonNeighbors
+    // time_t timeSR = 0; // sort
+    // time_t timeTT = 0; // toptauTriangle
+    // time_t timeDL = 0; // deleteEdge
+    // time_t timeQP = 0; // queuePush
+    vector<double> vEdges(V);
     for (auto v : vertices)
     {
+        // for (auto [u, p] : edges[v])
+        std::fill(vEdges.begin(), vEdges.end(), 0.0);
+        for (auto [u, p] : edges[v])
+            vEdges[u] = p;
         for (auto it = edges[v].begin(); it != edges[v].end(); it++)
         {
             auto [u, p] = *it;
             if (u < v)
                 continue;
 
-            auto cn = getCommomNeighbors(v, u);
-            std::sort(cn.begin(), cn.end());
-            if (cn.size() < k || toptauTriangle(cn, p, tau) < static_cast<int>(k))
+            // auto            ttt1 = clock();
+            vector<edgeEle> cn;
+            for (auto [w, q] : edges[u])
             {
-                // deleteAmount++;
+                if (vEdges[w] > 0)
+                {
+                    cn.emplace_back(w, q * vEdges[w]);
+                }
+            }
+            // auto cn   = getCommomNeighbors(v, u);
+            // auto ttt2 = clock();
+            std::sort(cn.begin(), cn.end());
+            // auto           ttt3 = clock();
+            auto b = cn.size() < k || toptauTriangle(cn, p, tau) < k;
+            // auto           ttt4 = clock();
+            // decltype(ttt1) ttt5 = 0, ttt6 = 0, ttt7 = 0;
+            if (b)
+            {
+                // ttt5 = clock();
                 deleteEdge(v, it);
                 deleteEdge(u, v);
+                vEdges[u] = -p;
+
+                // ttt6 = clock();
                 for (auto [w, _] : cn)
                 {
                     // 已知v<u
@@ -300,11 +328,23 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
                     //     redoqueue.emplace_back(u, w);
                     // }
                 }
+                // ttt7 = clock();
             }
+
+            // timeCN += ttt2 - ttt1;
+            // timeSR += ttt3 - ttt2;
+            // timeTT += ttt4 - ttt3;
+            // timeDL += ttt6 - ttt5;
+            // timeQP += ttt7 - ttt6;
         }
     }
-    // cout << "round 1 deleted edges: " << deleteAmount << "\n";
+    // cout << "comNeigh:\t" << timeCN << "\n";
+    // cout << "sort time:\t" << timeSR << "\n";
+    // cout << "topTriangle:\t" << timeTT << "\n";
+    // cout << "deleteEdge:\t" << timeDL << "\n";
+    // cout << "queuePush:\t" << timeQP << "\n";
 
+    // auto tt3 = clock();
     // for (auto &e : edges)
     for (auto v : vertices)
     {
@@ -320,7 +360,7 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
         e.resize(size);
     }
 
-    // deleteAmount = 0;
+    // auto tt4 = clock();
     while (!redoqueue.empty())
     {
         auto [u, v] = redoqueue.back();
@@ -330,11 +370,10 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
             continue;
         auto cn = getCommomNeighbors(u, v);
         std::sort(cn.begin(), cn.end());
-        if (cn.size() < k || toptauTriangle(cn, it->p, tau) < static_cast<int>(k))
+        if (cn.size() < k || toptauTriangle(cn, it->p, tau) < k)
         {
             deleteEdge(u, it);
             deleteEdge(v, u);
-            // deleteAmount++;
             for (auto [w, _] : cn)
             {
                 // 已知v<u
@@ -357,6 +396,7 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
         }
     }
 
+    // auto        tt5 = clock();
     vector<int> newVertices;
     for (auto v : vertices)
     {
@@ -364,7 +404,7 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
         std::sort(e.begin(), e.end());
         if (!e.empty() && e.back().p < 0)
         {
-            size_t size= 0;
+            size_t size = 0;
             while (size < e.size() && e[size].p > 0)
                 size++;
             e.resize(size);
@@ -374,7 +414,20 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
             newVertices.push_back(v);
     }
 
+    // auto tt6 = clock();
     inducedByVertice(std::move(newVertices));
+    // auto tt7 = clock();
+
+    // using std::cout;
+    // using std::endl;
+
+    // cout << std::scientific;
+    // cout << "sort edges: " << (tt2 - tt1) * 1.0 / CLOCKS_PER_SEC << "\n";
+    // cout << "sign edges I: " << (tt3 - tt2) * 1.0 / CLOCKS_PER_SEC << "\n";
+    // cout << "delt edges I: " << (tt4 - tt3) * 1.0 / CLOCKS_PER_SEC << "\n";
+    // cout << "sign edges II: " << (tt5 - tt4) * 1.0 / CLOCKS_PER_SEC << "\n";
+    // cout << "sort and delete: " << (tt6 - tt5) * 1.0 / CLOCKS_PER_SEC <<
+    // "\n"; cout << "induce: " << (tt7 - tt6) * 1.0 / CLOCKS_PER_SEC << "\n";
     return;
 }
 
@@ -414,8 +467,8 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
             {
                 if (deleted[u])
                     continue;
-                auto newdegree =
-                    std::max(coreNum, topTauDegree(u, tau, deleted));
+                auto newdegree = std::max(
+                    coreNum, static_cast<int>(topTauDegree(u, tau, deleted)));
                 auto &d = tempDegree[u];
                 if (newdegree != d)
                 {
