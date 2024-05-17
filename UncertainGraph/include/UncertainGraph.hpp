@@ -154,10 +154,10 @@ public:
      * @param v
      * @param tau
      * @param deleted
-     * @return int
+     * @return std::size_t
      */
-    int topTauDegree(const int v, const double tau,
-                     const std::vector<bool> &deleted)
+    std::size_t topTauDegree(const int v, const double tau,
+                             const std::vector<bool> &deleted)
     {
         int  d = 0;
         auto q = 1.0;
@@ -183,14 +183,14 @@ public:
      * probability.
      * @param p
      * @param tau
-     * @return int
+     * @return std::size_t
      */
-    int toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p,
-                       double tau)
+    std::size_t toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p,
+                               double tau)
     {
         if (p < tau)
             return 0;
-        int count = 0;
+        std::size_t count = 0;
         for (auto [_, q] : commonNeighbors)
         {
             p *= q;
