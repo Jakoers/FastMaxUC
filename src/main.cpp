@@ -2,6 +2,7 @@
 #include "tools.hpp"
 
 #include <iostream>
+#include <iomanip>
 #include <fstream>
 #include <ctime>
 using std::cout;
@@ -11,8 +12,6 @@ using std::fstream;
 using namespace GraphNameSpace;
 
 using std::vector;
-
-
 
 int main(int argc, char *argv[])
 {
@@ -35,9 +34,12 @@ int main(int argc, char *argv[])
 
     auto curTime       = time(NULL);
     auto curTimeStruct = localtime(&curTime);
-    cout << "begin time:" << curTimeStruct->tm_mon + 1 << "/"
-         << curTimeStruct->tm_mday << " " << curTimeStruct->tm_hour << ":"
-         << curTimeStruct->tm_min << ":" << curTimeStruct->tm_sec << "\n";
+    cout << "begin time:" << std::setfill('0') << std::setw(2)
+         << curTimeStruct->tm_mon + 1 << "/" << std::setfill('0')
+         << std::setw(2) << curTimeStruct->tm_mday << " " << std::setfill('0')
+         << std::setw(2) << curTimeStruct->tm_hour << ":" << std::setfill('0')
+         << std::setw(2) << curTimeStruct->tm_min << ":" << std::setfill('0')
+         << std::setw(2) << curTimeStruct->tm_sec << "\n";
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
@@ -46,7 +48,8 @@ int main(int argc, char *argv[])
     {
         cout << "wrong answer!\n";
     }
-    if (g.answerSize != -1 && clique.size() != static_cast<size_t>(g.answerSize))
+    if (g.answerSize != -1 &&
+        clique.size() != static_cast<size_t>(g.answerSize))
     {
         cout << "not maximum clique! Maximum clique size is " << g.answerSize
              << "\n";
@@ -74,6 +77,7 @@ int main(int argc, char *argv[])
         cout << g.edges[v].size() << "\t";
     cout << "\n";
 
+    cout << std::scientific;
     cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC
          << "s.\n";
     cout << "kTauCore:\t"
