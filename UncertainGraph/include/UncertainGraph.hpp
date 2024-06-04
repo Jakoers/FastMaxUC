@@ -174,8 +174,6 @@ public:
         return d;
     }
 
-    int toptauTriangle(int u, int v, double tau);
-
     /**
      * @brief
      *

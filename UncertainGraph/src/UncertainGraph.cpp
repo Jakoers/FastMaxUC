@@ -4,6 +4,7 @@
 #include <iostream>
 
 #include <set>
+#include <queue>
 
 #include <algorithm>
 
@@ -13,8 +14,11 @@ using std::cerr;
 using std::cout;
 using std::endl;
 
+using std::queue;
 using std::set;
 using std::vector;
+
+static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
@@ -237,197 +241,214 @@ void UncertainGraph::topKTauCore_fast(int k)
     return;
 }
 
-int UncertainGraph::toptauTriangle(int u, int v, double tau)
-{
-    auto tempit = isNeighbor(u, v);
-    if (tempit == edges[u].end())
-        return 0;
-    auto commonNeighbours = getCommomNeighbors(u, v);
-    sort(commonNeighbours.begin(), commonNeighbours.end());
-    return toptauTriangle(commonNeighbours, tempit->p, tau);
-}
-
 void UncertainGraph::topKtauTruss(size_t k, double tau)
 {
-    vector<std::pair<int, int>> redoqueue;
+    // positionIndex[v][i]表示edges[v的第i个邻居]中v的下标
+    vector<vector<int>>  positionIndex(V);
+    vector<unsigned int> curdegree(V, 0);
 
-    // auto tt1 = clock();
-    if (sortFlag == SortBy::sortByProbability)
-    {
-        // for (auto &e : edges)
-        for (auto v : vertices)
-        {
-            auto &e = edges[v];
-            std::sort(e.begin(), e.end(),
-                      [](edgeEle a, edgeEle b) { return a.v < b.v; });
-        }
-    }
-    sortFlag = SortBy::sortByVertexID;
+    // 所有边的共同邻居，按概率降序排序
+    // [x, y]=cmnnbruv[u][v][0]表示u的第x个邻居和v的第y个邻居是共同邻居
+    vector<vector<vector<std::pair<int, int>>>> cmnnbruv(V);
 
-    // auto tt2 = clock();
-    // 大部分的边在这一轮就被删掉了
-    // time_t timeCN = 0; // commonNeighbors
-    // time_t timeSR = 0; // sort
-    // time_t timeTT = 0; // toptauTriangle
-    // time_t timeDL = 0; // deleteEdge
-    // time_t timeQP = 0; // queuePush
-    vector<double> vEdges(V);
+    auto t_prepare = clock();
     for (auto v : vertices)
     {
-        // for (auto [u, p] : edges[v])
-        std::fill(vEdges.begin(), vEdges.end(), 0.0);
-        for (auto [u, p] : edges[v])
-            vEdges[u] = p;
-        for (auto it = edges[v].begin(); it != edges[v].end(); it++)
+        positionIndex[v].reserve(edges[v].size());
+        sort(edges[v].begin(), edges[v].end(),
+             [](auto a, auto b) { return a.v < b.v; });
+    }
+
+    for (auto v : vertices)
+    {
+        cmnnbruv[v].resize(edges[v].size());
+        for (auto [u, _] : edges[v])
         {
-            auto [u, p] = *it;
             if (u < v)
                 continue;
-
-            // auto            ttt1 = clock();
-            vector<edgeEle> cn;
-            for (auto [w, q] : edges[u])
-            {
-                if (vEdges[w] > 0)
-                {
-                    cn.emplace_back(w, q * vEdges[w]);
-                }
-            }
-            // auto cn   = getCommomNeighbors(v, u);
-            // auto ttt2 = clock();
-            std::sort(cn.begin(), cn.end());
-            // auto           ttt3 = clock();
-            auto b = cn.size() < k || toptauTriangle(cn, p, tau) < k;
-            // auto           ttt4 = clock();
-            // decltype(ttt1) ttt5 = 0, ttt6 = 0, ttt7 = 0;
-            if (b)
-            {
-                // ttt5 = clock();
-                deleteEdge(v, it);
-                deleteEdge(u, v);
-                vEdges[u] = -p;
-
-                // ttt6 = clock();
-                for (auto [w, _] : cn)
-                {
-                    // 已知v<u
-                    if (w < v)
-                    {
-                        redoqueue.emplace_back(w, v);
-                        redoqueue.emplace_back(w, u);
-                    }
-                    else if (w < u)
-                    {
-                        redoqueue.emplace_back(v, w);
-                        // redoqueue.emplace_back(w, u); //这条边还没被遍历
-                    }
-                    // 这两条条边还没被遍历
-                    // else
-                    // {
-                    //     redoqueue.emplace_back(v, w);
-                    //     redoqueue.emplace_back(u, w);
-                    // }
-                }
-                // ttt7 = clock();
-            }
-
-            // timeCN += ttt2 - ttt1;
-            // timeSR += ttt3 - ttt2;
-            // timeTT += ttt4 - ttt3;
-            // timeDL += ttt6 - ttt5;
-            // timeQP += ttt7 - ttt6;
+            positionIndex[v].emplace_back(curdegree[u]++);
+            positionIndex[u].emplace_back(curdegree[v]++);
         }
     }
-    // cout << "comNeigh:\t" << timeCN << "\n";
-    // cout << "sort time:\t" << timeSR << "\n";
-    // cout << "topTriangle:\t" << timeTT << "\n";
-    // cout << "deleteEdge:\t" << timeDL << "\n";
-    // cout << "queuePush:\t" << timeQP << "\n";
 
-    // auto tt3 = clock();
-    // for (auto &e : edges)
+    auto signEdge = [&](int v, int u, int index)
+    {
+        auto prob = -(edges[v][index].p);
+
+        edges[v][index].p                   = prob;
+        edges[u][positionIndex[v][index]].p = prob;
+        curdegree[v]--;
+        curdegree[u]--;
+    };
+
+    // stage I: 遍历所有点和边
+
+    auto                       t_stageI = clock();
+    queue<std::pair<int, int>> q;
+    vector<edgeEle>            cn; // common neighbors
+
+    vector<int> vnVec(V); // 顶点的边的缓存，加快查询速度
+
     for (auto v : vertices)
     {
-        auto &e    = edges[v];
-        auto  size = 0;
-        for (auto &ele : e)
+        std::fill(vnVec.begin(), vnVec.end(), -1);
+        auto maxNeighbour = edges[v].back().v;
+        for (size_t i = 0; i < edges[v].size(); ++i)
         {
-            if (ele.p > 0)
+            auto [u, p] = edges[v][i];
+            if (p > 0)
+                vnVec[u] = i;
+        }
+
+        for (size_t i = 0; i < edges[v].size(); ++i)
+        {
+            auto [u, p] = edges[v][i];
+            if (u < v)
+                continue;
+            if (curdegree[v] < k || curdegree[u] < k)
             {
-                e[size++] = std::move(ele);
+                q.emplace(v, u);
+                signEdge(v, u, i);
+                vnVec[u] = -1;
+                continue;
+            }
+
+            cn.clear();
+            for (auto [w, q] : edges[u])
+            {
+                if (w > maxNeighbour)
+                    break;
+                if (vnVec[w] == -1 || q < 0)
+                    continue;
+                if (auto prob = q * edges[v][vnVec[w]].p; prob > tau)
+                    cn.emplace_back(w, prob);
+            }
+
+            if (cn.size() < k)
+            {
+                q.emplace(v, u);
+                signEdge(v, u, i);
+                vnVec[u] = -1;
+            }
+            else
+            {
+                sort(cn.begin(), cn.end());
+                if (toptauTriangle(cn, p, tau) < k)
+                {
+                    q.emplace(v, u);
+                    signEdge(v, u, i);
+                    vnVec[u] = -1;
+                }
             }
         }
-        e.resize(size);
     }
 
-    // auto tt4 = clock();
-    while (!redoqueue.empty())
+    auto t_stageII = clock();
+    while (!q.empty())
     {
-        auto [u, v] = redoqueue.back();
-        redoqueue.pop_back();
-        auto it = isNeighbor(u, v);
-        if (it == edges[u].end() || it->p < 0)
-            continue;
-        auto cn = getCommomNeighbors(u, v);
-        std::sort(cn.begin(), cn.end());
-        if (cn.size() < k || toptauTriangle(cn, it->p, tau) < k)
+        auto [x, y] = q.front();
+        q.pop();
+
+        int xDegree = edges[x].size();
+        int yDegree = edges[y].size();
+
+        for (auto xi = 0, yi = 0; xi < xDegree && yi < yDegree;)
         {
-            deleteEdge(u, it);
-            deleteEdge(v, u);
-            for (auto [w, _] : cn)
+            auto u = edges[x][xi].v;
+            auto v = edges[y][yi].v;
+            if (u < v)
             {
-                // 已知v<u
-                if (w < v)
+                ++xi;
+                continue;
+            }
+            if (u > v)
+            {
+                ++yi;
+                continue;
+            }
+
+            if (myFabs(edges[x][xi].p * edges[y][yi].p) < tau)
+                continue;
+
+            if (edges[x][xi].p > 0)
+            { // TODO: 检查边(x,u)的triangle
+                cn.clear();
+                if (curdegree[x] >= k && curdegree[u] >= k)
+                    cn = getCommomNeighbors(x, u);
+
+                if (cn.size() < k)
                 {
-                    redoqueue.emplace_back(w, v);
-                    redoqueue.emplace_back(w, u);
-                }
-                else if (w > u)
-                {
-                    redoqueue.emplace_back(v, w);
-                    redoqueue.emplace_back(u, w);
+                    q.emplace(x, u);
+                    signEdge(x, u, xi);
                 }
                 else
                 {
-                    redoqueue.emplace_back(v, w);
-                    redoqueue.emplace_back(w, u);
+                    sort(cn.begin(), cn.end());
+                    if (toptauTriangle(cn, edges[x][xi].p, tau) < k)
+                    {
+                        q.emplace(x, u);
+                        signEdge(x, u, xi);
+                    }
                 }
             }
+
+            if (edges[y][yi].p > 0)
+            { // TODO: 检查边(y,v)的triangle
+                cn.clear();
+                if (curdegree[y] >= k && curdegree[v] >= k)
+                    cn = getCommomNeighbors(y, v);
+
+                if (cn.size() < k)
+                {
+                    q.emplace(y, v);
+                    signEdge(y, v, yi);
+                }
+                else
+                {
+                    sort(cn.begin(), cn.end());
+                    if (toptauTriangle(cn, edges[y][yi].p, tau) < k)
+                    {
+                        q.emplace(y, v);
+                        signEdge(y, v, yi);
+                    }
+                }
+            }
+
+            xi++;
+            yi++;
         }
     }
 
-    // auto        tt5 = clock();
+    auto        t_induce = clock();
     vector<int> newVertices;
     for (auto v : vertices)
     {
-        auto &e = edges[v];
-        std::sort(e.begin(), e.end());
-        if (!e.empty() && e.back().p < 0)
+        if (curdegree[v] < k)
+            continue;
+        sort(edges[v].begin(), edges[v].end());
+        int d = 0;
+        for (auto &e : edges[v])
         {
-            size_t size = 0;
-            while (size < e.size() && e[size].p > 0)
-                size++;
-            e.resize(size);
+            if (e.p > 0)
+                edges[v][d++] = std::move(e);
         }
-
-        if (e.size() > k)
-            newVertices.push_back(v);
+        edges[v].resize(d);
+        newVertices.emplace_back(v);
     }
+    this->vertices = std::move(newVertices);
 
-    // auto tt6 = clock();
-    inducedByVertice(std::move(newVertices));
-    // auto tt7 = clock();
-
-    // using std::cout;
-    // using std::endl;
-
-    // cout << std::scientific;
-    // cout << "sort edges: " << (tt2 - tt1) * 1.0 / CLOCKS_PER_SEC << "\n";
-    // cout << "sign edges I: " << (tt3 - tt2) * 1.0 / CLOCKS_PER_SEC << "\n";
-    // cout << "delt edges I: " << (tt4 - tt3) * 1.0 / CLOCKS_PER_SEC << "\n";
-    // cout << "sign edges II: " << (tt5 - tt4) * 1.0 / CLOCKS_PER_SEC << "\n";
-    // cout << "sort and delete: " << (tt6 - tt5) * 1.0 / CLOCKS_PER_SEC <<
-    // "\n"; cout << "induce: " << (tt7 - tt6) * 1.0 / CLOCKS_PER_SEC << "\n";
+    auto t_end = clock();
+    cout << "prepare time: " << std::scientific
+         << static_cast<double>((t_stageI - t_prepare)) / CLOCKS_PER_SEC
+         << "\n";
+    cout << "stageI time: " << std::scientific
+         << static_cast<double>((t_stageII - t_stageI)) / CLOCKS_PER_SEC
+         << "\n";
+    cout << "stageII time: " << std::scientific
+         << static_cast<double>((t_induce - t_stageII)) / CLOCKS_PER_SEC
+         << "\n";
+    cout << "induce time: " << std::scientific
+         << static_cast<double>((t_end - t_induce)) / CLOCKS_PER_SEC << "\n";
     return;
 }
 

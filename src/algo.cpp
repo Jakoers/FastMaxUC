@@ -231,7 +231,8 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau)
             break;
         auto u = it->vertex;
         it     = candidate.erase(it);
-        if (static_cast<size_t>(std::min(g.topkCoreNumber[u] + 1, g.color[u])) >= lowerbound)
+        if (static_cast<size_t>(
+                std::min(g.topkCoreNumber[u] + 1, g.color[u])) >= lowerbound)
         {
             verticeSet_t partial              = {u};
             auto         curMaximumKTauClique = branch(
