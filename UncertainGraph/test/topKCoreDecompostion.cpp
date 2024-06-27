@@ -16,9 +16,10 @@ int main(int argc, char *argv[])
         cerr << "need file name" << endl;
         return -1;
     }
-    auto g          = readFromFile(argv[1]);
-    auto vertices   = g.topKTauCore(1, 0.81);
-    auto degenOrder = g.topKCoreDecomposition(1, 0.81, vertices);
+    auto g = readFromFile(argv[1]);
+    // auto vertices   = g.topKTauCore(1, 0.81);
+    g.topKTauCore(1, 0.81);
+    auto degenOrder = g.topKCoreDecomposition(1, 0.81, g.vertices);
     int  n          = degenOrder.size();
     for (int i = 1; i < n; ++i)
     {

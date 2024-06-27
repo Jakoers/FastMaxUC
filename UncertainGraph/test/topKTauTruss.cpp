@@ -24,8 +24,8 @@ int main(int argc, char *argv[])
     // assert(g.toptauTriangle(1, 2, 0.71) == 1);
     // assert(g.toptauTriangle(4, 5, 0.71) == 3);
 
-    auto vertices = g.topKtauTruss(6, 0.01);
-    for (auto v : vertices)
+    g.topKtauTruss(6, 0.01);
+    for (auto v : g.vertices)
     {
         cout << v << "\t";
     }

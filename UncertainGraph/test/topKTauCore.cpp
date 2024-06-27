@@ -17,8 +17,9 @@ int main(int argc, char *argv[])
         return -1;
     }
     auto g       = readFromFile(argv[1]);
-    auto vertice = g.topKTauCore(3, 0.8);
-    assert(auto_compare(vertice, {4, 5, 6, 7, 8}));
+    // auto vertice = g.topKTauCore(3, 0.8);
+    g.topKTauCore(3, 0.8);
+    assert(auto_compare(g.vertices, {4, 5, 6, 7, 8}));
     assert(auto_compare(g.getVertexNeighbors(1), {}));
     assert(auto_compare(g.getVertexNeighbors(2), {}));
     assert(auto_compare(g.getVertexNeighbors(3), {}));

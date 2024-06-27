@@ -17,11 +17,12 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    int    k          = 1;
-    double tau        = 0.81;
-    auto   g          = readFromFile(argv[1]);
-    auto   vertices   = g.topKTauCore(k, tau);
-    auto   degenOrder = g.topKCoreDecomposition(k, tau, vertices);
+    int    k   = 1;
+    double tau = 0.81;
+    auto   g   = readFromFile(argv[1]);
+    // auto   vertices   = g.topKTauCore(k, tau);
+    g.topKTauCore(k, tau);
+    auto degenOrder = g.topKCoreDecomposition(k, tau, g.vertices);
     g.coloring(degenOrder);
 
     for (int i = 1; i < g.V; i++)

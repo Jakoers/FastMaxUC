@@ -17,8 +17,8 @@ int main(int argc, char *argv[])
         return -1;
     }
     auto             g        = readFromFile(argv[1]);
-    std::vector<int> vertices = {1, 2, 4, 5, 6};
-    g.inducedByVertice(vertices);
+    // std::vector<int> vertices = {1, 2, 4, 5, 6};
+    g.inducedByVertice({1, 2, 4, 5, 6});
     assert(auto_compare(g.getVertexNeighbors(1), {{2, 0.9}}));
     assert(auto_compare(g.getVertexNeighbors(2), {{1, 0.9}}));
     assert(auto_compare(g.getVertexNeighbors(3), {}));
