@@ -114,7 +114,7 @@ void GraphNameSpace::saveToFile(const UncertainGraph &g,
 {
     auto f = fopen(filename.data(), "wb");
     fwrite(&(g.V), sizeof(g.V), 1, f);
-    for (auto i = 1; i < g.V; i++)
+    for (auto i = 1U; i < g.V; i++)
     {
         auto n = g.edges[i].size();
         fwrite(&n, sizeof(n), 1, f);
@@ -126,7 +126,7 @@ void GraphNameSpace::saveToFile(const UncertainGraph &g,
     return;
 }
 
-vector<edgeEle> UncertainGraph::getCommomNeighbors(int u, int v) const
+vector<edgeEle> UncertainGraph::getCommomNeighbors(vID_t u, vID_t v) const
 {
     const auto &uNeibr = getVertexNeighbors(u);
     const auto &vNeibr = getVertexNeighbors(v);
@@ -157,7 +157,7 @@ vector<edgeEle> UncertainGraph::getCommomNeighbors(int u, int v) const
 void UncertainGraph::topKTauCore(size_t k, double tau)
 {
     vector<bool> deleted(V, false);
-    topkTauDegree = vector<int>(V, 0);
+    topkTauDegree = vector<unsigned int>(V, 0);
 
     // 筛掉小于tau的边和数量不够的点
     for (auto v : vertices)
@@ -218,7 +218,7 @@ void UncertainGraph::topKTauCore(size_t k, double tau)
         }
     }
 
-    vector<int> newVertices;
+    vector<vID_t> newVertices;
     newVertices.reserve(V);
     for (auto v : vertices)
     {
@@ -231,10 +231,10 @@ void UncertainGraph::topKTauCore(size_t k, double tau)
 
 void UncertainGraph::topKTauCore_fast(int k)
 {
-    vector<int> newVertices;
+    vector<vID_t> newVertices;
     for (auto v : vertices)
     {
-        if (topkCoreNumber[v] >= k)
+        if (topkCoreNumber[v] >= static_cast<unsigned int>(k))
             newVertices.push_back(v);
     }
     inducedByVertice(std::move(newVertices));
@@ -248,20 +248,22 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
     vector<unsigned int> curdegree(V, 0);
 
     // 所有边的共同邻居，按概率降序排序
-    // [x, y]=cmnnbruv[u][v][0]表示u的第x个邻居和v的第y个邻居是共同邻居
+    // cmnnbruv[u][i]是 u的第i条边的共同邻居
+    // auto [x, y]:cmnnbruv[u][i]表示u的第x个邻居 和
+    // u第i个邻居的第y个邻居是共同邻居
     vector<vector<vector<std::pair<int, int>>>> cmnnbruv(V);
 
-    auto t_prepare = clock();
+    // auto t_prepare = clock();
     for (auto v : vertices)
     {
         positionIndex[v].reserve(edges[v].size());
+        cmnnbruv[v].resize(edges[v].size());
         sort(edges[v].begin(), edges[v].end(),
              [](auto a, auto b) { return a.v < b.v; });
     }
 
     for (auto v : vertices)
     {
-        cmnnbruv[v].resize(edges[v].size());
         for (auto [u, _] : edges[v])
         {
             if (u < v)
@@ -283,9 +285,32 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
 
     // stage I: 遍历所有点和边
 
-    auto                       t_stageI = clock();
-    queue<std::pair<int, int>> q;
-    vector<edgeEle>            cn; // common neighbors
+    // auto                       t_stageI = clock();
+    queue<std::pair<vID_t, int>> que;
+    vector<edgeEle>              cn; // common neighbors
+
+    struct cnIndex
+    {
+        int    index1;
+        int    index2;
+        double prob;
+    };
+
+    vector<cnIndex> cnindex;
+
+    auto topTauProduct = [](vector<cnIndex> &cnindex, double p,
+                            double tau) -> unsigned int
+    {
+        unsigned int count = 0;
+        for (auto [_1, _2, prob] : cnindex)
+        {
+            p *= prob;
+            if (p < tau)
+                break;
+            count++;
+        }
+        return count;
+    };
 
     vector<int> vnVec(V); // 顶点的边的缓存，加快查询速度
 
@@ -307,35 +332,45 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
                 continue;
             if (curdegree[v] < k || curdegree[u] < k)
             {
-                q.emplace(v, u);
+                que.emplace(v, i);
                 signEdge(v, u, i);
                 vnVec[u] = -1;
                 continue;
             }
 
-            cn.clear();
-            for (auto [w, q] : edges[u])
+            cnindex.clear();
+            // for (auto [w, q] : edges[u])
+            for (size_t j = 0; j < edges[u].size(); ++j)
             {
+                auto [w, q] = edges[u][j];
                 if (w > maxNeighbour)
                     break;
                 if (vnVec[w] == -1 || q < 0)
                     continue;
                 if (auto prob = q * edges[v][vnVec[w]].p; prob > tau)
-                    cn.emplace_back(w, prob);
+                {
+                    cnindex.emplace_back(vnVec[w], j, prob);
+                }
             }
 
-            if (cn.size() < k)
+            if (cnindex.size() < k)
             {
-                q.emplace(v, u);
+                que.emplace(v, i);
                 signEdge(v, u, i);
                 vnVec[u] = -1;
             }
             else
             {
-                sort(cn.begin(), cn.end());
-                if (toptauTriangle(cn, p, tau) < k)
+                sort(cnindex.begin(), cnindex.end(),
+                     [](auto a, auto b) { return a.prob > b.prob; });
+
+                for (auto [ci, cj, _] : cnindex)
                 {
-                    q.emplace(v, u);
+                    cmnnbruv[v][i].emplace_back(ci, cj);
+                }
+                if (topTauProduct(cnindex, p, tau) < k)
+                {
+                    que.emplace(v, i);
                     signEdge(v, u, i);
                     vnVec[u] = -1;
                 }
@@ -343,125 +378,163 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
         }
     }
 
-    auto t_stageII = clock();
-    while (!q.empty())
+    // auto t_stageII = clock();
+    while (!que.empty())
     {
-        auto [x, y] = q.front();
-        q.pop();
+        auto [x, yindex] = que.front();
+        auto y           = edges[x][yindex].v;
+        que.pop();
 
-        int xDegree = edges[x].size();
-        int yDegree = edges[y].size();
-
-        for (auto xi = 0, yi = 0; xi < xDegree && yi < yDegree;)
+        for (auto [xi, yi] : cmnnbruv[x][yindex])
         {
-            auto u = edges[x][xi].v;
-            auto v = edges[y][yi].v;
-            if (u < v)
-            {
-                ++xi;
-                continue;
-            }
-            if (u > v)
-            {
-                ++yi;
-                continue;
-            }
-
-            if (myFabs(edges[x][xi].p * edges[y][yi].p) < tau)
-                continue;
-
+            // 检查边(x, u)的共同邻居数
             if (edges[x][xi].p > 0)
-            { // TODO: 检查边(x,u)的triangle
-                cn.clear();
-                if (curdegree[x] >= k && curdegree[u] >= k)
-                    cn = getCommomNeighbors(x, u);
-
-                if (cn.size() < k)
+            {
+                auto u = edges[x][xi].v;
+                int  a, b, aindex;
+                if (x < u)
                 {
-                    q.emplace(x, u);
-                    signEdge(x, u, xi);
+                    a      = x;
+                    b      = u;
+                    aindex = xi;
                 }
                 else
                 {
-                    sort(cn.begin(), cn.end());
-                    if (toptauTriangle(cn, edges[x][xi].p, tau) < k)
+                    a      = u;
+                    b      = x;
+                    aindex = positionIndex[x][xi];
+                }
+                cnindex.clear();
+                if (curdegree[a] >= k && curdegree[b] >= k)
+                {
+                    for (auto [ai, bi] : cmnnbruv[a][aindex])
                     {
-                        q.emplace(x, u);
-                        signEdge(x, u, xi);
+                        if (auto pa = edges[a][ai].p, pb = edges[b][bi].p;
+                            pa > 0 && pb > 0 && pa * pb > tau)
+                            cnindex.emplace_back(ai, bi, pa * pb);
+                    }
+                }
+
+                if (cnindex.size() < k)
+                {
+                    que.emplace(a, aindex);
+                    signEdge(a, b, aindex);
+                }
+                else
+                {
+                    cmnnbruv[a][aindex].clear();
+                    if (topTauProduct(cnindex, edges[x][xi].p, tau) < k)
+                    {
+                        que.emplace(a, aindex);
+                        signEdge(a, b, aindex);
+                    }
+                    else
+                    {
+                        for (auto [ai, bi, _] : cnindex)
+                            cmnnbruv[a][aindex].emplace_back(ai, bi);
                     }
                 }
             }
 
+            // 检查边(y, v)的共同邻居数
             if (edges[y][yi].p > 0)
-            { // TODO: 检查边(y,v)的triangle
-                cn.clear();
-                if (curdegree[y] >= k && curdegree[v] >= k)
-                    cn = getCommomNeighbors(y, v);
-
-                if (cn.size() < k)
+            {
+                auto v = edges[y][yi].v;
+                int  a, b, aindex;
+                if (y < v)
                 {
-                    q.emplace(y, v);
-                    signEdge(y, v, yi);
+                    a      = y;
+                    b      = v;
+                    aindex = yi;
                 }
                 else
                 {
-                    sort(cn.begin(), cn.end());
-                    if (toptauTriangle(cn, edges[y][yi].p, tau) < k)
+                    a      = v;
+                    b      = y;
+                    aindex = positionIndex[y][yi];
+                }
+                cnindex.clear();
+                if (curdegree[a] >= k && curdegree[b] >= k)
+                {
+                    for (auto [ai, bi] : cmnnbruv[a][aindex])
                     {
-                        q.emplace(y, v);
-                        signEdge(y, v, yi);
+                        if (auto pa = edges[a][ai].p, pb = edges[b][bi].p;
+                            pa > 0 && pb > 0 && pa * pb > tau)
+                            cnindex.emplace_back(ai, bi, pa * pb);
+                    }
+                }
+
+                if (cnindex.size() < k)
+                {
+                    que.emplace(a, aindex);
+                    signEdge(a, b, aindex);
+                }
+                else
+                {
+                    cmnnbruv[a][aindex].clear();
+                    if (topTauProduct(cnindex, edges[y][yi].p, tau) < k)
+                    {
+                        que.emplace(a, aindex);
+                        signEdge(a, b, aindex);
+                    }
+                    else
+                    {
+                        for (auto [ai, bi, _] : cnindex)
+                            cmnnbruv[a][aindex].emplace_back(ai, bi);
                     }
                 }
             }
-
-            xi++;
-            yi++;
         }
-    }
 
-    auto        t_induce = clock();
-    vector<int> newVertices;
-    for (auto v : vertices)
-    {
-        if (curdegree[v] < k)
-            continue;
-        sort(edges[v].begin(), edges[v].end());
-        int d = 0;
-        for (auto &e : edges[v])
+        // auto        t_induce = clock();
+        vector<vID_t> newVertices;
+
+        // TODO：有些点的度数要求不够，但是它还有些边存在
+        for (auto v : vertices)
         {
-            if (e.p > 0)
-                edges[v][d++] = std::move(e);
+            if (curdegree[v] < k + 1)
+                continue;
+            sort(edges[v].begin(), edges[v].end());
+            int d = 0;
+            for (auto &e : edges[v])
+            {
+                if (e.p > 0)
+                    edges[v][d++] = std::move(e);
+                else
+                    break;
+            }
+            edges[v].resize(d);
+            newVertices.emplace_back(v);
         }
-        edges[v].resize(d);
-        newVertices.emplace_back(v);
-    }
-    this->vertices = std::move(newVertices);
+        this->vertices = std::move(newVertices);
 
-    auto t_end = clock();
-    cout << "prepare time: " << std::scientific
-         << static_cast<double>((t_stageI - t_prepare)) / CLOCKS_PER_SEC
-         << "\n";
-    cout << "stageI time: " << std::scientific
-         << static_cast<double>((t_stageII - t_stageI)) / CLOCKS_PER_SEC
-         << "\n";
-    cout << "stageII time: " << std::scientific
-         << static_cast<double>((t_induce - t_stageII)) / CLOCKS_PER_SEC
-         << "\n";
-    cout << "induce time: " << std::scientific
-         << static_cast<double>((t_end - t_induce)) / CLOCKS_PER_SEC << "\n";
-    return;
+        // auto t_end = clock();
+        // cout << "prepare time: " << std::scientific
+        //      << static_cast<double>((t_stageI - t_prepare)) / CLOCKS_PER_SEC
+        //      << "\n";
+        // cout << "stageI time: " << std::scientific
+        //      << static_cast<double>((t_stageII - t_stageI)) / CLOCKS_PER_SEC
+        //      << "\n";
+        // cout << "stageII time: " << std::scientific
+        //      << static_cast<double>((t_induce - t_stageII)) / CLOCKS_PER_SEC
+        //      << "\n";
+        // cout << "induce time: " << std::scientific
+        //      << static_cast<double>((t_end - t_induce)) / CLOCKS_PER_SEC
+        //      << "\n";
+        return;
+    }
 }
 
-vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
-                                                  vector<int> &vertices)
+vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
+                                                    vector<vID_t> &vertices)
 {
     auto tempDegree = topkTauDegree;
     auto maxDegree  = *std::max_element(tempDegree.begin(), tempDegree.end());
 
-    vector<int>         position(V);
-    vector<vector<int>> decompositionOrder(maxDegree + 1);
-    vector<bool>        deleted(V, true);
-    topkCoreNumber = vector<int>(V, 0);
+    vector<unsigned int>         position(V);
+    vector<vector<unsigned int>> decompositionOrder(maxDegree + 1);
+    vector<bool>                 deleted(V, true);
+    topkCoreNumber = vector<unsigned int>(V, 0);
 
     for (auto v : vertices)
     {
@@ -471,10 +544,10 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
         deleted[v] = false;
     }
 
-    vector<int> degeneracyOrder;
+    vector<vID_t> degeneracyOrder;
     degeneracyOrder.reserve(vertices.size());
 
-    for (int coreNum = k; coreNum <= maxDegree; ++coreNum)
+    for (unsigned int coreNum = k; coreNum <= maxDegree; ++coreNum)
     {
         for (size_t i = 0; i != decompositionOrder[coreNum].size(); ++i)
         {
@@ -489,7 +562,8 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
                 if (deleted[u])
                     continue;
                 auto newdegree = std::max(
-                    coreNum, static_cast<int>(topTauDegree(u, tau, deleted)));
+                    coreNum,
+                    static_cast<unsigned int>(topTauDegree(u, tau, deleted)));
                 auto &d = tempDegree[u];
                 if (newdegree != d)
                 {
@@ -508,9 +582,9 @@ vector<int> UncertainGraph::topKCoreDecomposition(int k, double tau,
     return degeneracyOrder;
 }
 
-void UncertainGraph::coloring(const std::vector<int> &order)
+void UncertainGraph::coloring(const std::vector<vID_t> &order)
 {
-    color                = vector<int>(V, 0);
+    color                = vector<unsigned int>(V, 0);
     auto        maxColor = topkCoreNumber[order.back()] + 1;
     vector<int> colorCount(maxColor + 1, 0);
     for (auto it = order.rbegin(); it != order.rend(); ++it)
@@ -521,7 +595,7 @@ void UncertainGraph::coloring(const std::vector<int> &order)
         {
             colorCount[color[u]]++;
         }
-        for (int c = 1; c <= maxColor; ++c)
+        for (unsigned int c = 1U; c <= maxColor; ++c)
         {
             if (colorCount[c] == 0)
             {

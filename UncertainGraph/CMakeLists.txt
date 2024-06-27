@@ -13,7 +13,8 @@ set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
-add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp)
+add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp ${SOURCR_DIR}/CTCP.cpp)
+# add_library(CTCP STATIC ${SOURCR_DIR}/CTCP.cpp)
 
 add_executable(checkUGraph ${SOURCR_DIR}/main.cpp)
 target_link_libraries(checkUGraph UncertainGraph)
@@ -42,3 +43,7 @@ add_test(NAME test_topKCoreDecompostion COMMAND $<TARGET_FILE:test_topKCoreDecom
 add_executable(test_coloring ${TEST_DIR}/coloring.cpp)
 target_link_libraries(test_coloring UncertainGraph)
 add_test(NAME test_coloring COMMAND $<TARGET_FILE:test_coloring> ${DATA_DIR}/graph1.txt)
+
+add_executable(test_CTCP ${TEST_DIR}/CTCPtest.cpp)
+target_link_libraries(test_CTCP UncertainGraph)
+add_test(NAME test_CTCP COMMAND $<TARGET_FILE:test_CTCP> ${DATA_DIR}/CTCPTest.txt)

@@ -25,7 +25,7 @@ int main(int argc, char *argv[])
     auto degenOrder = g.topKCoreDecomposition(k, tau, g.vertices);
     g.coloring(degenOrder);
 
-    for (int i = 1; i < g.V; i++)
+    for (auto i = 1U; i < g.V; i++)
     {
         cout << "vertex:" << i << " color:" << g.color[i] << "\n";
     }

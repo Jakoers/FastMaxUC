@@ -7,9 +7,11 @@
 namespace GraphNameSpace
 {
 
+using vID_t = unsigned int;
+
 struct edgeEle
 {
-    int    v;
+    vID_t  v;
     double p;
 
     bool operator<(const edgeEle &rhs) const noexcept
@@ -49,44 +51,45 @@ public:
         sortByVertexID
     };
 
-    int                               V;
-    int                               maxDegree;
+    vID_t        V;
+    unsigned int maxDegree;
+
     std::vector<std::vector<edgeEle>> edges;
 
-    int              answerSize;
-    SortBy           sortFlag;
-    std::vector<int> vertices;
+    int                answerSize;
+    SortBy             sortFlag;
+    std::vector<vID_t> vertices;
 
-    std::vector<int> topkTauDegree;
-    std::vector<int> topkCoreNumber;
-    int              degeneracy;
-    std::vector<int> color;
+    std::vector<unsigned int> topkTauDegree;
+    std::vector<unsigned int> topkCoreNumber;
+    unsigned int              degeneracy;
+    std::vector<unsigned int> color;
 
     UncertainGraph() = delete;
-    UncertainGraph(int _V, int _maxDegree,
+    UncertainGraph(vID_t _V, unsigned int _maxDegree,
                    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
         V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
         sortFlag(SortBy::sortByProbability)
     {
         vertices.resize(V - 1);
-        std::iota(vertices.begin(), vertices.end(), 1);
+        std::iota(vertices.begin(), vertices.end(), 1U);
         topkCoreNumber.resize(0);
     }
 
-    auto getVertexDegree(int v) const { return edges[v].size(); }
+    auto getVertexDegree(vID_t v) const { return edges[v].size(); }
 
-    auto &getVertexNeighbors(int v) { return edges[v]; }
+    auto &getVertexNeighbors(vID_t v) { return edges[v]; }
 
-    auto &getVertexNeighbors(int v) const { return edges[v]; }
+    auto &getVertexNeighbors(vID_t v) const { return edges[v]; }
 
-    void deleteEdge(int u, std::vector<edgeEle>::iterator it)
+    void deleteEdge(vID_t u, std::vector<edgeEle>::iterator it)
     {
         if (it != edges[u].end())
             it->p = -(it->p);
         return;
     }
 
-    void inducedByVertice(std::vector<int> &&verticesRemain)
+    void inducedByVertice(std::vector<vID_t> &&verticesRemain)
     {
         std::vector<bool> remain(V, false);
         for (auto v : verticesRemain)
@@ -116,7 +119,8 @@ public:
      * @return vector<edgeEle>::iterator
      * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    constexpr std::vector<edgeEle>::iterator isNeighbor(int v, int u) noexcept
+    constexpr std::vector<edgeEle>::iterator isNeighbor(vID_t v,
+                                                        vID_t u) noexcept
     {
         // 二分搜索的效果不好
         auto it = edges[v].begin();
@@ -132,7 +136,7 @@ public:
     }
 
     constexpr std::vector<edgeEle>::const_iterator
-        isNeighbor(int v, int u) const noexcept
+        isNeighbor(vID_t v, vID_t u) const noexcept
     {
         return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
     }
@@ -145,7 +149,7 @@ public:
      * @param v
      * @return std::vector<edgeEle>
      */
-    std::vector<edgeEle> getCommomNeighbors(int u, int v) const;
+    std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
 
     /**
      * @brief Get vertex v's top tau degree. edges[v] should be sorted in
@@ -156,7 +160,7 @@ public:
      * @param deleted
      * @return std::size_t
      */
-    std::size_t topTauDegree(const int v, const double tau,
+    std::size_t topTauDegree(const vID_t v, const double tau,
                              const std::vector<bool> &deleted)
     {
         int  d = 0;
@@ -199,7 +203,7 @@ public:
         return count;
     }
 
-    void deleteEdge(int u, int v)
+    void deleteEdge(vID_t u, vID_t v)
     {
         auto it = isNeighbor(u, v);
         if (it != edges[u].end() && it->p > 0)
@@ -227,15 +231,22 @@ public:
      * @param k
      * @param tau
      * @param vertices
-     * @return std::vector<int> degeneracy order
+     * @return std::vector<vID_t> degeneracy order
      */
-    std::vector<int> topKCoreDecomposition(int k, double tau,
-                                           std::vector<int> &vertices);
+    std::vector<vID_t> topKCoreDecomposition(unsigned int k, double tau,
+                                             std::vector<vID_t> &vertices);
 
-    void coloring(const std::vector<int> &order);
+    void coloring(const std::vector<vID_t> &order);
 
     //! warning: This function do not define correctly!
     void toDAG(const std::vector<int> &order);
+
+    void CTCP(const unsigned int k, const double tau);
+
+    auto vertexUpperBound(vID_t v)
+    {
+        return std::min(this->topkCoreNumber[v] + 1, this->color[v]);
+    }
 };
 
 UncertainGraph readFromFile(std::string_view filename);

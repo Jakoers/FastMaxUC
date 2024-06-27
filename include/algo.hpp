@@ -5,7 +5,8 @@
 
 namespace GraphNameSpace
 {
-std::vector<int> searchMaximumKTauClique(UncertainGraph &g, int k, double tau);
+std::vector<int> searchMaximumKTauClique(UncertainGraph &g,
+                                         unsigned int lowerbound, double tau);
 
 extern std::clock_t preStartTime;
 extern std::clock_t degenStartTime;

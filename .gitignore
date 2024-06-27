@@ -5,3 +5,6 @@ build/
 *.code-workspace
 **/data/
 **/result/
+garbage/
+others_data/
+**txt

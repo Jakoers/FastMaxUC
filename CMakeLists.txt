@@ -25,8 +25,11 @@ target_link_libraries(algo UncertainGraph)
 add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo)
 
-add_executable(dataProcess ${SOURCR_DIR}/dataProcess.cpp)
-target_link_libraries(dataProcess UncertainGraph)
+# add_executable(branch ${SOURCR_DIR}/branch.cpp)
+# target_link_libraries(branch algo)
+
+# add_executable(dataProcess ${SOURCR_DIR}/dataProcess.cpp)
+# target_link_libraries(dataProcess UncertainGraph)
 
 add_executable(savetoFile ${SOURCR_DIR}/savetoFile.cpp)
 target_link_libraries(savetoFile UncertainGraph)
@@ -35,3 +38,5 @@ add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
 target_link_libraries(test_KTauClique algo)
 
 enable_testing()
+
+add_test(NAME test_KTauClique COMMAND $<TARGET_FILE:test_KTauClique> ${DATA_DIR}/bio-CE-CX.bin)
