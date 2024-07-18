@@ -4,7 +4,7 @@
 
 using namespace GraphNameSpace;
 
-bool isKTauClique(const UncertainGraph &g, const std::vector<int> &clique,
+bool isKTauClique(const UncertainGraph &g, const std::vector<vID_t> &clique,
                   const int k, const double tau)
 {
     int n = clique.size();
