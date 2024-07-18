@@ -164,7 +164,7 @@ void UncertainGraph::topKTauCore(size_t k, double tau)
     {
         if (!edges[v].empty() && edges[v].back().p < tau)
         {
-            for (int size = edges[v].size(); size >= 0; size--)
+            for (int size = edges[v].size(); size > 0; size--)
             {
                 if (edges[v][size - 1].p > tau)
                 {
@@ -549,6 +549,7 @@ vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
 
     for (unsigned int coreNum = k; coreNum <= maxDegree; ++coreNum)
     {
+        this->maxCore = coreNum;
         for (size_t i = 0; i != decompositionOrder[coreNum].size(); ++i)
         {
             auto v = decompositionOrder[coreNum][i];
@@ -610,6 +611,7 @@ void UncertainGraph::coloring(const std::vector<vID_t> &order)
         }
         std::fill(colorCount.begin(), colorCount.end(), 0);
     }
+    this->maxColor = maxColor;
     return;
 }
 
