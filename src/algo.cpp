@@ -87,6 +87,8 @@ verticeSet_t branch(verticeSet_t partial, double curProb, CanSet_t candidate,
         {
             lowerbound    = newClique.size() + 1;
             maximumClique = std::move(newClique);
+
+            // g.topKTauCore_fast(lowerbound - 1);
         }
     }
 
@@ -96,36 +98,36 @@ verticeSet_t branch(verticeSet_t partial, double curProb, CanSet_t candidate,
 static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
                                              CanSet_t candidate)
 {
-    auto         maxColor = g.color[candidate.front().vertex];
+    auto         maxColor = g.color[candidate.back().vertex];
     verticeSet_t heuristicSoltion;
 
     auto HeurCmp = [&g](CanSetEle a, CanSetEle b)
     {
         if (a.prob == b.prob)
-            return g.vertexUpperBound(a.vertex) > g.vertexUpperBound(b.vertex);
+            return g.vertexUpperBound(a.vertex) < g.vertexUpperBound(b.vertex);
         else
-            return a.prob > b.prob;
+            return a.prob < b.prob;
     };
 
-    while (!candidate.empty() &&
-           g.color[candidate.front().vertex] == maxColor &&
-           heuristicSoltion.size() < static_cast<size_t>(maxColor))
+    while (!candidate.empty() && g.color[candidate.back().vertex] == maxColor &&
+           heuristicSoltion.size() < maxColor)
     {
-        auto         start = candidate.front().vertex;
+        auto         start = candidate.back().vertex;
         verticeSet_t cur{start};
-        // candidate.pop_back();
-        candidate.erase(candidate.begin());
+        candidate.pop_back();
+        // candidate.erase(candidate.begin());
 
         auto newCandidate = updateCandidate(candidate, start, tau, g);
         auto curProb      = 1.0;
         while (!newCandidate.empty())
         {
             std::sort(newCandidate.begin(), newCandidate.end(), HeurCmp);
-            auto it  = newCandidate.begin();
-            auto v   = it->vertex;
-            curProb *= it->prob;
+            auto [v, p] = newCandidate.back();
+            // auto v       = it->vertex;
+            curProb *= p;
             cur.emplace(v);
-            newCandidate.erase(it);
+            // newCandidate.erase(it);
+            newCandidate.pop_back();
             newCandidate = updateCandidate(newCandidate, v, tau / curProb, g);
         }
 
@@ -137,14 +139,20 @@ static verticeSet_t generateHeuristicSoltion(UncertainGraph &g, double tau,
     return heuristicSoltion;
 }
 
-vector<int> searchMaximumKTauClique(UncertainGraph &g, unsigned int lowerbound,
-                                    double tau)
+vector<vID_t> searchMaximumKTauClique(UncertainGraph &g,
+                                      unsigned int lowerbound, double tau,
+                                      algoType algotype)
 {
     preStartTime = clock();
 
     g.topKTauCore(lowerbound - 1, tau);
     verticeSize_reduced = g.vertices.size();
-    degenStartTime      = clock();
+    if (verticeSize_reduced < lowerbound)
+    {
+        BBEndTime = clock();
+        return {g.V};
+    }
+    degenStartTime  = clock();
     auto degenOrder = g.topKCoreDecomposition(lowerbound - 1, tau, g.vertices);
     colorStartTime  = clock();
     g.coloring(degenOrder);
@@ -153,7 +161,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, unsigned int lowerbound,
     // TODO: 每次core、truss生成后重新计算candidate
     CanSet_t candidate;
     // for (auto v : degenOrder)
-    for (auto it = degenOrder.begin(); it != degenOrder.end(); ++it)
+    for (auto it = degenOrder.rbegin(); it != degenOrder.rend(); ++it)
     {
         candidate.emplace_back(*it, 1);
     }
@@ -172,7 +180,7 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, unsigned int lowerbound,
     HeurStartTime2 = clock();
     std::sort(candidate.begin(), candidate.end(),
               [&g](const CanSetEle a, const CanSetEle b)
-              { return g.color[a.vertex] > g.color[b.vertex]; });
+              { return g.color[a.vertex] < g.color[b.vertex]; });
 
     h = generateHeuristicSoltion(g, tau, candidate);
     if (h.size() >= lowerbound)
@@ -185,8 +193,11 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, unsigned int lowerbound,
 
     trussStartTime = clock();
 
-    // g.topKtauTruss(lowerbound - 2, tau);
-    g.CTCP(lowerbound, tau);
+    if (algotype == algoType::truss)
+    {
+        // g.topKtauTruss(lowerbound - 2, tau);
+        g.CTCP(lowerbound, tau);
+    }
     verticeSize_beforeBB = g.vertices.size();
 
     BBStartTime = clock();
@@ -214,6 +225,6 @@ vector<int> searchMaximumKTauClique(UncertainGraph &g, unsigned int lowerbound,
     }
 
     BBEndTime = clock();
-    return vector<int>(maximumKTauClique.begin(), maximumKTauClique.end());
+    return vector<vID_t>(maximumKTauClique.begin(), maximumKTauClique.end());
 }
 } // namespace GraphNameSpace
