@@ -1,10 +1,13 @@
 #include "algo.hpp"
 #include "tools.hpp"
+#include "utils.hpp"
 
 #include <iostream>
 #include <iomanip>
 #include <fstream>
 #include <ctime>
+#include <getopt.h>
+
 using std::cout;
 using std::endl;
 using std::fstream;
@@ -25,12 +28,35 @@ int main(int argc, char *argv[])
     auto g         = readFromFile(argv[1]);
     auto readEnd   = clock();
 
-    int    k   = atoi(argv[2]);
-    double tau = atof(argv[3]);
+    int      k        = 3;
+    double   tau      = 1.0;
+    algoType algotype = algoType::truss;
+
+    const char *optString = "k:t:a:";
+    int         opt;
+    optind = 2;
+    while ((opt = getopt(argc, argv, optString)) != -1)
+    {
+        switch (opt)
+        {
+            case 'k':
+                k = atoi(optarg);
+                break;
+            case 't':
+                tau = atof(optarg);
+                break;
+            case 'a':
+                algotype = atoi(optarg) == 0 ? algoType::core : algoType::truss;
+                break;
+            default:
+                cout << "unknown option: " << static_cast<char>(opt) << endl;
+                break;
+        }
+    }
 
     auto n = g.V - 1;
     // cout << "begin" << endl;
-    auto clique = searchMaximumKTauClique(g, k, tau);
+    auto clique = searchMaximumKTauClique(g, k, tau, algotype);
 
     auto curTime       = time(NULL);
     auto curTimeStruct = localtime(&curTime);
@@ -43,7 +69,17 @@ int main(int argc, char *argv[])
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
-
+    cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
+         << "\n";
+    if (auto_compare(clique, {g.V}))
+    {
+        cout << "no solution" << "\n";
+        cout << std::scientific;
+        cout << "total time:\t"
+             << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
+        cout << endl;
+        return 0;
+    }
     if (!isKTauClique(g, clique, k, tau))
     {
         cout << "wrong answer!\n";
@@ -76,6 +112,9 @@ int main(int argc, char *argv[])
     for (auto v : clique)
         cout << g.edges[v].size() << "\t";
     cout << "\n";
+
+    cout << "maximum core number: " << g.maxCore << "\n";
+    cout << "maximum color number: " << g.maxColor << "\n";
 
     cout << std::scientific;
     cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC
