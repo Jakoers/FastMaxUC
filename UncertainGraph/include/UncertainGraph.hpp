@@ -64,6 +64,8 @@ public:
     std::vector<unsigned int> topkCoreNumber;
     unsigned int              degeneracy;
     std::vector<unsigned int> color;
+    unsigned int maxCore;
+    unsigned int maxColor;
 
     UncertainGraph() = delete;
     UncertainGraph(vID_t _V, unsigned int _maxDegree,
