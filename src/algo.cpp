@@ -260,13 +260,15 @@ vector<vID_t> searchMaximumKTauClique(UncertainGraph &g,
         // g.topKtauTruss(lowerbound - 2, tau);
         g.CTCP(lowerbound, tau);
     }
+    else
+    {
+        for (auto v : g.vertices)
+            sort(g.edges[v].begin(), g.edges[v].end(),
+                 [](const auto &a, const auto &b) { return a.v < b.v; });
+    }
     verticeSize_beforeBB = g.vertices.size();
 
     BBStartTime = clock();
-    // saveToFile(g, "reduced.bin");
-    // for (auto v : g.vertices)
-    //     std::cout << v << " ";
-    // std::cout << std::endl;
 
     candidate.clear();
     for (auto v : g.vertices)
