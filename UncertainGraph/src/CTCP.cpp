@@ -58,8 +58,8 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
 
     queue<std::pair<unsigned int, unsigned int>> qe;
 
-    std::cout << std::scientific;
-    auto prepareBegin = clock();
+    // std::cout << std::scientific;
+    // auto prepareBegin = clock();
     for (auto v : vertices)
     {
         positionIndex[v].reserve(edges[v].size());
@@ -78,8 +78,8 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
             positionIndex[u].emplace_back(curDegree[v]++);
         }
     }
-    std::cout << "prepare time: "
-              << (clock() - prepareBegin) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "prepare time: "
+    //           << (clock() - prepareBegin) * 1.0 / CLOCKS_PER_SEC << "s\n";
 
     auto signEdge = [&](int v, int vindex)
     {
@@ -131,9 +131,9 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         }
     };
 
-    clock_t findTruss   = 0;
-    clock_t checkDegree = 0;
-    auto    stageI      = clock();
+    // clock_t findTruss   = 0;
+    // clock_t checkDegree = 0;
+    // auto    stageI      = clock();
     // stage I: 遍历所有边，删除共同邻居不够的边
     vector<vID_t> newVertices;
     for (auto v : vertices)
@@ -164,7 +164,7 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
                 continue;
             }
 
-            auto                   findTrussBegin = clock();
+            // auto                   findTrussBegin = clock();
             vector<commonNeighbor> cmnnbr;
             for (unsigned int j = 0; j < edges[u].size(); ++j)
             {
@@ -203,10 +203,10 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
 
             for (auto [index1, index2, _] : cmnnbr)
                 cmnnbru[v][i].emplace_back(index1, index2);
-            findTruss += clock() - findTrussBegin;
+            // findTruss += clock() - findTrussBegin;
         }
 
-        auto checkDegreeBegin = clock();
+        // auto checkDegreeBegin = clock();
         if (curDegree[v] >= coreBound)
             newVertices.emplace_back(v);
         else
@@ -224,20 +224,20 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
                 }
             }
         }
-        checkDegree += clock() - checkDegreeBegin;
+        // checkDegree += clock() - checkDegreeBegin;
     }
-    std::cout << "stageI time: " << (clock() - stageI) * 1.0 / CLOCKS_PER_SEC
-              << "s\n";
-    std::cout << "find Truss: " << findTruss * 1.0 / CLOCKS_PER_SEC << "s\n";
-    std::cout << "check degree: " << checkDegree * 1.0 / CLOCKS_PER_SEC
-              << "s\n";
+    // std::cout << "stageI time: " << (clock() - stageI) * 1.0 / CLOCKS_PER_SEC
+    //           << "s\n";
+    // std::cout << "find Truss: " << findTruss * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "check degree: " << checkDegree * 1.0 / CLOCKS_PER_SEC
+    //           << "s\n";
 
-    auto stageII = clock();
+    // auto stageII = clock();
     // stage II: 检查Qe中的边的共同邻居相关边
-    clock_t trussTime = 0, coreTime = 0;
+    // clock_t trussTime = 0, coreTime = 0;
     while (!qe.empty())
     {
-        auto trussBegin = clock();
+        // auto trussBegin = clock();
         while (!qe.empty())
         {
             auto [x, xindex] = qe.front();
@@ -268,8 +268,8 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
             // 避免重复计算
             cmnnbru[x][xindex].clear();
         }
-        trussTime      += (clock() - trussBegin);
-        auto coreBegin  = clock();
+        // trussTime      += (clock() - trussBegin);
+        // auto coreBegin  = clock();
 
         vector<vID_t> tempVertices;
         for (auto v : newVertices)
@@ -294,15 +294,15 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         }
         newVertices = std::move(tempVertices);
 
-        coreTime += (clock() - coreBegin);
+        // coreTime += (clock() - coreBegin);
     }
 
-    std::cout << "stageII time: " << (clock() - stageII) * 1.0 / CLOCKS_PER_SEC
-              << "s\n";
-    std::cout << "truss time: " << (trussTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
-    std::cout << "core time: " << (coreTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "stageII time: " << (clock() - stageII) * 1.0 / CLOCKS_PER_SEC
+    //           << "s\n";
+    // std::cout << "truss time: " << (trussTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "core time: " << (coreTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
 
-    auto stageIII  = clock();
+    // auto stageIII  = clock();
     this->vertices = std::move(newVertices);
     for (auto v : vertices)
     {
@@ -313,10 +313,11 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
                 edges[v][d++] = std::move(e);
         }
         edges[v].resize(d);
-        sort(edges[v].begin(), edges[v].end());
+        // sort(edges[v].begin(), edges[v].end());
     }
 
-    std::cout << "stageIII time: "
-              << (clock() - stageIII) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "stageIII time: "
+    //           << (clock() - stageIII) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout<<std::fixed;
     return;
 }

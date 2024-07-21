@@ -3,6 +3,7 @@
 #include <string_view>
 #include <vector>
 #include <numeric>
+#include <algorithm>
 
 namespace GraphNameSpace
 {
@@ -64,8 +65,8 @@ public:
     std::vector<unsigned int> topkCoreNumber;
     unsigned int              degeneracy;
     std::vector<unsigned int> color;
-    unsigned int maxCore;
-    unsigned int maxColor;
+    unsigned int              maxCore;
+    unsigned int              maxColor;
 
     UncertainGraph() = delete;
     UncertainGraph(vID_t _V, unsigned int _maxDegree,
@@ -141,6 +142,19 @@ public:
         isNeighbor(vID_t v, vID_t u) const noexcept
     {
         return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
+    }
+
+    std::vector<edgeEle>::const_iterator
+        isNeighbor_binary(vID_t v, vID_t u) const noexcept
+    {
+        auto it =
+            std::lower_bound(edges[v].begin(), edges[v].end(), u,
+                             [](const edgeEle &a, vID_t u) { return a.v < u; });
+
+        if (it != edges[v].end() && it->v == u)
+            return it;
+        else
+            return edges[v].end();
     }
 
     /**
@@ -223,7 +237,7 @@ public:
      */
     void topKTauCore(std::size_t k, double tau);
 
-    void topKTauCore_fast(int k);
+    void topKTauCore_fast(std::size_t k);
 
     void topKtauTruss(std::size_t k, double tau);
 
