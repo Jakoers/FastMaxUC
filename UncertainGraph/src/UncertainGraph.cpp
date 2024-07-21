@@ -229,12 +229,12 @@ void UncertainGraph::topKTauCore(size_t k, double tau)
     return;
 }
 
-void UncertainGraph::topKTauCore_fast(int k)
+void UncertainGraph::topKTauCore_fast(std::size_t k)
 {
     vector<vID_t> newVertices;
     for (auto v : vertices)
     {
-        if (topkCoreNumber[v] >= static_cast<unsigned int>(k))
+        if (topkCoreNumber[v] >= k)
             newVertices.push_back(v);
     }
     inducedByVertice(std::move(newVertices));
