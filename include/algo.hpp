@@ -30,4 +30,7 @@ extern size_t HeuristicSize;
 extern size_t verticeSize_reduced;
 extern size_t verticeSize_beforeBB;
 
+extern size_t       iteration;
+extern std::clock_t updateTime;
+
 } // namespace GraphNameSpace

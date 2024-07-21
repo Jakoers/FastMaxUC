@@ -140,6 +140,8 @@ int main(int argc, char *argv[])
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
+    cout << "iterations: " << iteration << "\n";
+    cout << "update time: " << updateTime * 1.0 / CLOCKS_PER_SEC << "s.\n";
     cout << endl;
 
     return 0;
