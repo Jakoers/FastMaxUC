@@ -49,7 +49,7 @@ using verticeSet_t = std::unordered_set<unsigned int>;
 CanSet_t updateCandidate(const CanSet_t &can, const unsigned int v,
                          const double target, const UncertainGraph &g)
 {
-    auto     tbegin = clock();
+    // auto     tbegin = clock();
     CanSet_t newCan;
     for (auto [u, p] : can)
     {
@@ -60,7 +60,7 @@ CanSet_t updateCandidate(const CanSet_t &can, const unsigned int v,
                 newCan.emplace_back(u, prob);
         }
     }
-    updateTime += clock() - tbegin;
+    // updateTime += clock() - tbegin;
     return newCan;
 }
 
@@ -69,11 +69,12 @@ CanSet_t updateCandidate_linary(const CanSet_t &can, const unsigned int v,
 {
     auto     tbegin = clock();
     CanSet_t newCan;
+    newCan.reserve(can.size());
 
     auto et    = g.edges[v].begin();
     auto etend = g.edges[v].end();
     // for (auto [u, p] : can)
-    for (auto ct = can.begin(); ct != can.end() && et != etend;)
+    for (auto ct = can.begin(); ct != can.end() && et != etend && et->v < v;)
     {
         if (et->v < ct->vertex)
             et++;
@@ -223,7 +224,8 @@ vector<vID_t> searchMaximumKTauClique(UncertainGraph &g,
     // TODO: 每次core、truss生成后重新计算candidate
     CanSet_t candidate;
     // for (auto v : degenOrder)
-    for (auto it = degenOrder.rbegin(); it != degenOrder.rend(); ++it)
+    for (auto it = degenOrder.rbegin();
+         it != degenOrder.rend() && g.topkCoreNumber[*it] == g.maxCore; ++it)
     {
         candidate.emplace_back(*it, 1);
     }
