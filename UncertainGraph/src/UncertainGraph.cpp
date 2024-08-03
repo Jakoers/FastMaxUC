@@ -240,7 +240,7 @@ void UncertainGraph::topKTauCore_fast(std::size_t k)
     inducedByVertice(std::move(newVertices));
     return;
 }
-
+/*
 void UncertainGraph::topKtauTruss(size_t k, double tau)
 {
     // positionIndex[v][i]表示edges[v的第i个邻居]中v的下标
@@ -524,7 +524,7 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
         return;
     }
 }
-
+*/
 vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
                                                     vector<vID_t> &vertices)
 {
@@ -549,6 +549,8 @@ vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
 
     for (unsigned int coreNum = k; coreNum <= maxDegree; ++coreNum)
     {
+        if (decompositionOrder[coreNum].empty())
+            continue;
         this->maxCore = coreNum;
         for (size_t i = 0; i != decompositionOrder[coreNum].size(); ++i)
         {
@@ -562,9 +564,8 @@ vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
             {
                 if (deleted[u])
                     continue;
-                auto newdegree = std::max(
-                    coreNum,
-                    static_cast<unsigned int>(topTauDegree(u, tau, deleted)));
+                auto newdegree =
+                    std::max(coreNum, topTauDegree(u, tau, deleted));
                 auto &d = tempDegree[u];
                 if (newdegree != d)
                 {
@@ -579,7 +580,6 @@ vector<vID_t> UncertainGraph::topKCoreDecomposition(unsigned int k, double tau,
             }
         }
     }
-
     return degeneracyOrder;
 }
 

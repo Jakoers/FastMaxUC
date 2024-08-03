@@ -176,16 +176,16 @@ public:
      * @param deleted
      * @return std::size_t
      */
-    std::size_t topTauDegree(const vID_t v, const double tau,
-                             const std::vector<bool> &deleted)
+    unsigned int topTauDegree(const vID_t v, const double tau,
+                              const std::vector<bool> &deleted)
     {
-        int  d = 0;
-        auto q = 1.0;
-        for (auto e : edges[v])
+        unsigned int d = 0;
+        auto         q = 1.0;
+        for (auto [v, p] : edges[v])
         {
-            if (!deleted[e.v])
+            if (!deleted[v])
             {
-                q *= e.p;
+                q *= p;
                 if (q < tau)
                     break;
                 ++d;
