@@ -5,6 +5,8 @@
 #include <numeric>
 #include <algorithm>
 
+#include <unordered_map>
+
 namespace GraphNameSpace
 {
 
@@ -15,12 +17,12 @@ struct edgeEle
     vID_t  v;
     double p;
 
-    bool operator<(const edgeEle &rhs) const noexcept
+    bool operator<(edgeEle const &rhs) const noexcept
     {
         return (p == rhs.p) ? v < rhs.v : p > rhs.p;
     }
 
-    bool operator==(const edgeEle &rhs) const noexcept
+    bool operator==(edgeEle const &rhs) const noexcept
     {
         return p == rhs.p && v == rhs.v;
     }
@@ -28,12 +30,12 @@ struct edgeEle
 
 struct EdgeEle_hash
 {
-    size_t operator()(const edgeEle &e) const { return std::hash<int>()(e.v); }
+    size_t operator()(edgeEle const &e) const { return std::hash<int>()(e.v); }
 };
 
 struct EdgeEle_equal
 {
-    bool operator()(const edgeEle &lhs, const edgeEle &rhs) const
+    bool operator()(edgeEle const &lhs, edgeEle const &rhs) const
     {
         return lhs.v == rhs.v;
     }
@@ -43,7 +45,7 @@ class UncertainGraph
 {
     friend UncertainGraph readFromFile(std::string_view filename);
     // friend UncertainGraph readFromFile_b(std::string_view filename);
-    friend void saveToFile(const UncertainGraph &g, std::string_view filename);
+    friend void saveToFile(UncertainGraph const &g, std::string_view filename);
 
 public:
     enum class SortBy
@@ -68,11 +70,16 @@ public:
     unsigned int              maxCore;
     unsigned int              maxColor;
 
+    std::vector<unsigned int> coreColor;
+
     UncertainGraph() = delete;
-    UncertainGraph(vID_t _V, unsigned int _maxDegree,
-                   std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
-        V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
-        sortFlag(SortBy::sortByProbability)
+
+    UncertainGraph(
+    vID_t _V, unsigned int _maxDegree,
+    std::vector<std::vector<edgeEle>> &&_edges, int answerSize
+    ) :
+    V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
+    sortFlag(SortBy::sortByProbability)
     {
         vertices.resize(V - 1);
         std::iota(vertices.begin(), vertices.end(), 1U);
@@ -87,16 +94,14 @@ public:
 
     void deleteEdge(vID_t u, std::vector<edgeEle>::iterator it)
     {
-        if (it != edges[u].end())
-            it->p = -(it->p);
+        if (it != edges[u].end()) it->p = -(it->p);
         return;
     }
 
     void inducedByVertice(std::vector<vID_t> &&verticesRemain)
     {
         std::vector<bool> remain(V, false);
-        for (auto v : verticesRemain)
-            remain[v] = true;
+        for (auto v : verticesRemain) remain[v] = true;
 
         int newMaxDegree = 0;
         for (auto i : verticesRemain)
@@ -104,8 +109,7 @@ public:
             int newDegree = 0;
             for (auto &e : edges[i])
             {
-                if (remain[e.v])
-                    edges[i][newDegree++] = std::move(e);
+                if (remain[e.v]) edges[i][newDegree++] = std::move(e);
             }
             edges[i].resize(newDegree);
             newMaxDegree = std::max(newMaxDegree, newDegree);
@@ -122,16 +126,15 @@ public:
      * @return vector<edgeEle>::iterator
      * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    constexpr std::vector<edgeEle>::iterator isNeighbor(vID_t v,
-                                                        vID_t u) noexcept
+    constexpr std::vector<edgeEle>::iterator
+    isNeighbor(vID_t v, vID_t u) noexcept
     {
         // 二分搜索的效果不好
         auto it = edges[v].begin();
         auto e  = edges[v].end();
         while (it != e)
         {
-            if (it->v == u)
-                break;
+            if (it->v == u) break;
             ++it;
         }
 
@@ -139,22 +142,21 @@ public:
     }
 
     constexpr std::vector<edgeEle>::const_iterator
-        isNeighbor(vID_t v, vID_t u) const noexcept
+    isNeighbor(vID_t v, vID_t u) const noexcept
     {
         return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
     }
 
     std::vector<edgeEle>::const_iterator
-        isNeighbor_binary(vID_t v, vID_t u) const noexcept
+    isNeighbor_binary(vID_t v, vID_t u) const noexcept
     {
-        auto it =
-            std::lower_bound(edges[v].begin(), edges[v].end(), u,
-                             [](const edgeEle &a, vID_t u) { return a.v < u; });
+        auto it = std::lower_bound(
+        edges[v].begin(), edges[v].end(), u,
+        [](edgeEle const &a, vID_t u) { return a.v < u; }
+        );
 
-        if (it != edges[v].end() && it->v == u)
-            return it;
-        else
-            return edges[v].end();
+        if (it != edges[v].end() && it->v == u) return it;
+        else return edges[v].end();
     }
 
     /**
@@ -176,8 +178,9 @@ public:
      * @param deleted
      * @return std::size_t
      */
-    unsigned int topTauDegree(const vID_t v, const double tau,
-                              const std::vector<bool> &deleted)
+    unsigned int topTauDegree(
+    vID_t const v, double const tau, std::vector<bool> const &deleted
+    )
     {
         unsigned int d = 0;
         auto         q = 1.0;
@@ -186,8 +189,7 @@ public:
             if (!deleted[v])
             {
                 q *= p;
-                if (q < tau)
-                    break;
+                if (q < tau) break;
                 ++d;
             }
         }
@@ -203,17 +205,15 @@ public:
      * @param tau
      * @return std::size_t
      */
-    std::size_t toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p,
-                               double tau)
+    std::size_t
+    toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p, double tau)
     {
-        if (p < tau)
-            return 0;
+        if (p < tau) return 0;
         std::size_t count = 0;
         for (auto [_, q] : commonNeighbors)
         {
             p *= q;
-            if (p < tau)
-                break;
+            if (p < tau) break;
             ++count;
         }
         return count;
@@ -222,8 +222,7 @@ public:
     void deleteEdge(vID_t u, vID_t v)
     {
         auto it = isNeighbor(u, v);
-        if (it != edges[u].end() && it->p > 0)
-            it->p = -(it->p);
+        if (it != edges[u].end() && it->p > 0) it->p = -(it->p);
         return;
     }
 
@@ -249,15 +248,16 @@ public:
      * @param vertices
      * @return std::vector<vID_t> degeneracy order
      */
-    std::vector<vID_t> topKCoreDecomposition(unsigned int k, double tau,
-                                             std::vector<vID_t> &vertices);
+    std::vector<vID_t> topKCoreDecomposition(
+    unsigned int k, double tau, std::vector<vID_t> &vertices
+    );
 
-    void coloring(const std::vector<vID_t> &order);
+    void coloring(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
     //! warning: This function do not define correctly!
-    void toDAG(const std::vector<int> &order);
+    void toDAG(std::vector<int> const &order);
 
-    void CTCP(const unsigned int k, const double tau);
+    void CTCP(unsigned int const k, double const tau);
 
     auto vertexUpperBound(vID_t v)
     {
@@ -266,6 +266,6 @@ public:
 };
 
 UncertainGraph readFromFile(std::string_view filename);
-void           saveToFile(const UncertainGraph &g, std::string_view filename);
+void           saveToFile(UncertainGraph const &g, std::string_view filename);
 
 } // namespace GraphNameSpace

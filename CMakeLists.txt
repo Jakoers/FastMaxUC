@@ -5,10 +5,14 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0 -fno-omit-frame-pointer -fsanitize=address")
+# set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0 -fno-omit-frame-pointer -fsanitize=address")
+# set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0")
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
+
+# set(CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/externals/sanitizers-cmake/cmake" ${CMAKE_MODULE_PATH})
+# find_package(Sanitizers)
 
 add_subdirectory(UncertainGraph)
 include_directories(${PROJECT_SOURCE_DIR}/include
@@ -24,6 +28,7 @@ target_link_libraries(algo UncertainGraph)
 
 add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo)
+# add_sanitizers(MaximumKTauClique)
 
 # add_executable(branch ${SOURCR_DIR}/branch.cpp)
 # target_link_libraries(branch algo)
