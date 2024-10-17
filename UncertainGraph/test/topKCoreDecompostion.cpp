@@ -19,7 +19,7 @@ int main(int argc, char *argv[])
     auto g = readFromFile(argv[1]);
     // auto vertices   = g.topKTauCore(1, 0.81);
     g.topKTauCore(1, 0.81);
-    auto degenOrder = g.topKCoreDecomposition(1, 0.81, g.vertices);
+    auto degenOrder = g.topKCoreDecompose(1, 0.81, g.vertices);
     int  n          = degenOrder.size();
     for (int i = 1; i < n; ++i)
     {

@@ -19,6 +19,7 @@ set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
 add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp ${SOURCR_DIR}/CTCP.cpp)
+target_link_libraries(UncertainGraph m)
 # add_library(CTCP STATIC ${SOURCR_DIR}/CTCP.cpp)
 
 add_executable(checkUGraph ${SOURCR_DIR}/main.cpp)

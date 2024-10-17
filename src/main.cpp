@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <fstream>
 #include <ctime>
+#include <string_view>
 #include <getopt.h>
 
 using std::cout;
@@ -16,35 +17,42 @@ using namespace GraphNameSpace;
 
 using std::clock_t;
 using std::vector;
+using std::string_view;
 
-void printTimeInfo(clock_t readBegin, clock_t readEnd)
+Timer totalTime;
+Timer readGraphTimer;
+
+void printClkLn1(char const *s, clock_t t)
 {
-    auto const algoStart = readBegin;
+    cout << s << ":\t" << t * 1.0 / CLOCKS_PER_SEC << " s.\n";
+    return;
+}
 
-    auto printClkLn1 = [](char const *s, clock_t t)
-    { cout << s << ":\t" << t * 1.0 / CLOCKS_PER_SEC << " s.\n"; };
+void printClkLn1(string_view const s, Timer t) { cout << s << ":\t" << t << "s\n"; }
 
-    auto printClkLn2 = [&algoStart](char const *s, clock_t end, clock_t begin)
-    {
-        auto sec = 0.0;
-        if (begin >= algoStart && end > algoStart)
-            sec = (end - begin) * 1.0 / CLOCKS_PER_SEC;
-        cout << s << ":\t" << sec << " s.\n";
-    };
+void printTimeInfo(UncertainGraph const &g)
+{
     auto fs = osFmtState(cout);
     cout << std::scientific;
 
-    printClkLn2("readGraph", readEnd, readBegin);
-    printClkLn2("kTauCore", degenStart, preStart);
-    printClkLn2("degenerate", HeurDegenStart, degenStart);
-    printClkLn2("HeurDegen", colorStart, HeurDegenStart);
-    printClkLn2("coloring", HeurColorStart, colorStart);
-    printClkLn2("HeurColor", trussStartTime, HeurColorStart);
-    printClkLn2("EdgeSort", BBStart, trussStartTime);
-    printClkLn2("Brch&Bnd", BBEnd, BBStart);
-    printClkLn2("total time", BBEnd, preStart);
-    printClkLn1("update time", updateTime);
+    printClkLn1("readGraph", readGraphTimer);
+    printClkLn1("calDegree", calDgreeTime);
+    printClkLn1("HeurDegree", heurDgrTime);
+    printClkLn1("Decompose", decompTime);
+    printClkLn1("HeurDegen", heurDgnTime);
+    printClkLn1("coloring", coloringTime);
+    printClkLn1("HeurColor", heurColorTime);
+    printClkLn1("EdgeSort", trussTime);
+    printClkLn1("Brch&Bnd", brchBndTime);
+    printClkLn1("total time", totalTime);
+    printClkLn1("upd time", updateTime);
     // printClkLn1("matrix time", matrixTime);
+
+    printClkLn1("egotime", g.EGOtime);
+    printClkLn1("getVert", g.getVerticesTime);
+    printClkLn1("copyEdge", g.copyEdgeTime);
+    printClkLn1("calUpBnd", g.UBTime);
+    printClkLn1("otherinfo", g.otherTime);
     cout << fs;
     return;
 }
@@ -55,16 +63,22 @@ void printCliqueInfo(vector<vID_t> const &clique, UncertainGraph const &g)
     for (auto v : clique) { cout << v << "\t"; }
     cout << "\n";
 
-    cout << "clique colors:\t";
-    for (auto v : clique) cout << g.color[v] << "\t";
-    cout << "\n";
+    if (g.color.size() == g.V)
+    {
+        cout << "clique colors:\t";
+        for (auto v : clique) cout << g.color[v] << "\t";
+        cout << "\n";
+    }
 
-    cout << "core numbers:\t";
-    for (auto v : clique) cout << g.topkCoreNumber[v] << "\t";
-    cout << "\n";
+    if (g.topkCoreNumber.size() == g.V)
+    {
+        cout << "core numbers:\t";
+        for (auto v : clique) cout << g.topkCoreNumber[v] << "\t";
+        cout << "\n";
+    }
 
     cout << "tau degrees:\t";
-    for (auto v : clique) cout << g.edges[v].size() << "\t";
+    for (auto v : clique) cout << g.topkTauDegree[v] << "\t";
     cout << "\n";
 }
 
@@ -76,9 +90,9 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto readBegin = clock();
-    auto g         = readFromFile(argv[1]);
-    auto readEnd   = clock();
+    readGraphTimer.start();
+    auto g = readFromFile(argv[1]);
+    readGraphTimer.stop();
 
     int      k        = 3;
     double   tau      = 1.0;
@@ -101,9 +115,10 @@ int main(int argc, char *argv[])
     }
 
     auto n = g.V - 1;
-    // cout << "begin" << endl;
+    totalTime.start();
     auto cliqueSet = searchMaximumKTauClique(g, k, tau, algotype);
-    auto clique    = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
+    totalTime.stop();
+    auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
     sort(clique.begin(), clique.end());
 
     auto curTime       = time(NULL);
@@ -114,13 +129,6 @@ int main(int argc, char *argv[])
          << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
-    if (auto_compare(clique, {g.V}))
-    {
-        cout << "no solution" << "\n";
-        printTimeInfo(readBegin, readEnd);
-        cout << endl;
-        return 0;
-    }
     // if (!isKTauClique(g, clique, k, tau)) { cout << "wrong answer!\n"; }
     // if (g.answerSize != -1
     //     && clique.size() != static_cast<size_t>(g.answerSize))
@@ -130,12 +138,17 @@ int main(int argc, char *argv[])
     // }
 
     printCliqueInfo(clique, g);
-    printTimeInfo(readBegin, readEnd);
+    printTimeInfo(g);
 
-    cout << "maximum core number: " << g.maxCore << "\n";
-    cout << "maximum color number: " << g.maxColor << "\n";
-    cout << "core color: " << g.coreColor[g.maxCore] << "\n";
-    cout << "Heuristic Size:" << HeuristicSize
+    if (g.topkCoreNumber.size() == g.V)
+        cout << "maximum core number: " << g.maxCore << "\n";
+
+    if (g.color.size() == g.V)
+    {
+        cout << "maximum color number: " << g.maxColor << "\n";
+        cout << "core color: " << g.coreColor[g.maxCore] << "\n";
+    }
+    cout << "Heuristic Size:" << HeurSize
          << ", Final Size:" << clique.size() << "\n";
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";

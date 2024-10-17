@@ -14,20 +14,21 @@ using std::vector;
 
 namespace GraphNameSpace
 {
-std::clock_t preStart       = 0;
-std::clock_t degenStart     = 0;
-std::clock_t colorStart     = 0;
-std::clock_t HeurDegenStart = 0;
-std::clock_t HeurColorStart = 0;
-std::clock_t trussStartTime = 0;
-std::clock_t BBStart        = 0;
-std::clock_t BBEnd          = 0;
-size_t       HeuristicSize;
-size_t       verticeSize_reduced;
-size_t       verticeSize_beforeBB;
-std::clock_t updateTime = 0;
+Timer calDgreeTime;
+Timer heurDgrTime;
+Timer decompTime;
+Timer heurDgnTime;
+Timer coloringTime;
+Timer heurColorTime;
+Timer trussTime;
+Timer brchBndTime;
+Timer updateTime;
 
-size_t iteration;
+size_t HeurSize;
+size_t verticeSize_reduced;
+size_t verticeSize_beforeBB;
+
+size_t iteration = 0;
 
 /**
  * @brief 更新可选集。保留可选集中v的邻居。
@@ -38,16 +39,14 @@ size_t iteration;
  * @param g
  * @return CanSet_t
  */
-CanSet_t updateCandidate(
-CanSet_t const &can, unsigned int const v, double const target,
-UncertainGraph const &g
-)
+CanSet_t updateCandidate(CanSet_t const &can, unsigned int const v,
+double const target, UncertainGraph const &g)
 {
     // auto     tbegin = clock();
     CanSet_t newCan;
     for (auto [u, p] : can)
     {
-        auto const it = g.isNeighbor(v, u);
+        auto it = g.isNeighbor(v, u);
         if (it != g.edges[v].end())
         {
             if (auto prob = it->p * p; prob >= target)
@@ -58,19 +57,19 @@ UncertainGraph const &g
     return newCan;
 }
 
-CanSet_t updateCandidate_linary(
-CanSet_t const &can, unsigned int const v, double const target,
-UncertainGraph const &g
-)
+void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan,
+unsigned int const v, double const target, UncertainGraph const &g)
 {
-    auto     tbegin = clock();
-    CanSet_t newCan;
-    newCan.reserve(can.size());
+    updateTime.start();
+    // CanSet_t newCan;
+    // newCan.reserve(can.size());
+    newCan.clear();
 
     auto et    = g.edges[v].begin();
     auto etend = g.edges[v].end();
-    // for (auto [u, p] : can)
-    for (auto ct = can.begin(); ct != can.end() && et != etend && et->v < v;)
+    // subgraph里et->v一定小于v
+    // for (auto ct = can.begin(); ct != can.end() && et != etend && et->v < v;)
+    for (auto ct = can.begin(); ct != can.end() && et != etend;)
     {
         if (et->v < ct->vertex) et++;
         else if (et->v > ct->vertex) ct++;
@@ -82,34 +81,24 @@ UncertainGraph const &g
             ct++;
         }
     }
-    updateTime += clock() - tbegin;
-    return newCan;
+    updateTime.stop();
+    // return newCan;
+    return;
 }
 
-CanSet_t
-CandCorePrun(CanSet_t can, UncertainGraph const &g, unsigned int const coreNum)
+static inline void CandCorePrun(
+CanSet_t &can, UncertainGraph const &g, unsigned int const coreNum)
 {
-    auto cur = can.begin();
-    for (auto it = can.begin(); it != can.end(); it++)
-    {
-        if (g.topkCoreNumber[it->vertex] >= coreNum)
-        {
-            *cur = std::move(*it);
-            cur++;
-        }
-    }
-    can.erase(cur, can.end());
-    // std::cout << "[" << ((tag != nullptr) ? tag : " ") << "]" << "up to "
-    //           << coreNum << "\n";
-    return can;
+    std::erase_if(
+    can, [&](CanSetEle c) { return g.topkCoreNumber[c.vertex] < coreNum; });
+    return;
 }
 
 unsigned int colorUpperBound(
-CanSet_t const &candidate, verticeSet_t const &partial, double const tau,
-UncertainGraph &g
-)
+CanSet_t const &candidate, double const tau, UncertainGraph &g)
 {
-    unsigned int   n = g.maxColor + 1;
+    // TODO: 记录颜色间的最大概率
+    auto           n = g.maxColor + 1;
     vector<double> colorMaxProb(n, 0.0);
     // vector<vector<vID_t>> colorGroups(n);
     for (auto [u, p] : candidate)
@@ -117,198 +106,149 @@ UncertainGraph &g
         auto c          = g.color[u];
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
-    sort(colorMaxProb.begin(), colorMaxProb.end(), [](double a, double b) {
-        return a > b;
-    });
-    unsigned int ub1     = 0U;
-    auto         curProb = colorMaxProb[0];
-    while (curProb > tau && ub1 < n)
+    sort(colorMaxProb.begin(), colorMaxProb.end(),
+    [](double a, double b) { return a > b; });
+    auto ub1     = 0U;
+    auto curProb = colorMaxProb[0];
+    while (ub1 < n && curProb * g.probCoff[ub1] > tau)
     {
         ub1++;
         curProb *= colorMaxProb[ub1];
     }
-
-    /*
-        for(auto [u, p] : candidate)
-            colorGroups[g.color[u]].push_back(u);
-
-        for(auto v: partial)
-        {
-            std::fill(colorMaxProb.begin(), colorMaxProb.end(), 0.0);
-            for(const auto &cg:colorGroups)
-            {
-                auto ct = cg.begin();
-                auto ctend = cg.end();
-                for(auto et = g.edges[v].begin(); ct != ctend; ++ct)
-                {
-
-                }
-            }
-        }
-    */
     return ub1;
 }
 
-verticeSet_t branch(
-verticeSet_t partial, double curProb, CanSet_t candidate, size_t lowerbound,
-double tau, UncertainGraph &g
-)
+verticeSet_t branch(verticeSet_t &partial, double curProb, CanSet_t &candidate,
+size_t lowerbound, double tau, UncertainGraph &g, unsigned int ub)
 {
     ++iteration;
-    if (candidate.empty())
-    {
-        if (partial.size() < lowerbound) return verticeSet_t{};
-
-        auto s = partial.size();
-        g.topKTauCore_fast(s);
-        return partial;
-    }
-    if (candidate.size() < lowerbound - partial.size()) return {};
-
+    CanSet_t     newCand;
     verticeSet_t maximumClique;
-    auto         sizeUpperBound = partial.size() + candidate.size();
+
+    auto sizeUpperBound = partial.size() + candidate.size();
     while (sizeUpperBound >= lowerbound)
     {
         auto [v, p] = candidate.back();
         candidate.pop_back();
         sizeUpperBound--;
-        // if (g.vertexUpperBound(v) < lowerbound - partial.size())
-        //     continue;
 
-        auto newPartial = partial;
-        newPartial.insert(v);
-        auto newProb = curProb * p;
-        auto newCandidate
-        = updateCandidate_linary(candidate, v, tau / newProb, g);
-        // 只对大clique效果好，大部分时间都是在处理小clique
-        auto cub = colorUpperBound(newCandidate, newPartial, tau, g);
-        if (cub + newPartial.size() < lowerbound) continue;
-        auto newClique = branch(
-        std::move(newPartial), newProb, std::move(newCandidate), lowerbound,
-        tau, g
-        );
-        if (newClique.size() >= lowerbound)
+        verticeSet_t nc;
+        auto         newProb = curProb * p;
+        updateCandidate_linary(candidate, newCand, v, tau / newProb, g);
+        if (newCand.size() == 0)
         {
-            lowerbound    = newClique.size() + 1;
-            maximumClique = std::move(newClique);
+            if (partial.size() + 1 < lowerbound) continue;
+            nc = partial;
+            nc.insert(v);
+            g.topKTauCore_fast(nc.size());
+        }
+        else
+        {
+            // 只对大clique效果好，大部分时间都是在处理小clique
+            auto cub = colorUpperBound(newCand, tau, g);
+            if (cub + partial.size() + 1 < lowerbound) continue;
+            partial.insert(v);
+            nc = branch(partial, newProb, newCand, lowerbound, tau, g, ub);
+            partial.erase(v);
+        }
+        if (auto s = nc.size(); s >= lowerbound)
+        {
+            lowerbound    = s + 1;
+            maximumClique = std::move(nc);
+            if (lowerbound > ub) break;
 
             // 如果paritial 中有个点被在toCore的过程中被删去
-            // 则这个partial 不需要搜索了
-            for (auto u : partial)
-            {
-                if (!std::binary_search(
-                    g.vertices.begin(), g.vertices.end(), u
-                    ))
-                    // break;
-                    return maximumClique;
-            }
+            // 则这个点不需要搜索了
+            std::erase_if(
+            partial, [&g, s](vID_t u) { return g.topkCoreNumber[u] < s; });
 
-            // 清理candidate中被删去的点
-            auto            Csize   = candidate.size();
-            decltype(Csize) curSize = 0;
-            for (decltype(Csize) i = 0; i < Csize; i++)
-            {
-                if (std::binary_search(
-                    g.vertices.begin(), g.vertices.end(), candidate[i].vertex
-                    ))
-                {
-                    candidate[curSize] = std::move(candidate[i]);
-                    curSize++;
-                }
-            }
-            candidate.resize(curSize);
-            sizeUpperBound = partial.size() + curSize;
+            CandCorePrun(candidate, g, s);
+            sizeUpperBound = partial.size() + candidate.size();
         }
     }
 
     return maximumClique;
 }
 
-static verticeSet_t
-generateHeuristicSoltion(UncertainGraph &g, double tau, CanSet_t candidate)
+verticeSet_t branch_helper(
+CanSet_t candidate, size_t lowerbound, double const tau, UncertainGraph &g)
 {
-    auto         maxColor = g.color[candidate.back().vertex];
-    verticeSet_t heuristicSoltion;
+    iteration++;
+    verticeSet_t maximumClique;
 
-    auto HeurCmp = [&g](CanSetEle a, CanSetEle b)
-    {
-        if (a.prob == b.prob)
-            return g.vertexUpperBound(a.vertex) < g.vertexUpperBound(b.vertex);
-        else return a.prob < b.prob;
-    };
+    UncertainGraph subg(g.V);
+    subg.probCoff.resize(g.maxCore + 1);
+    subg.probCoff[0] = 1.0;
+    subg.probCoff[1] = 1.0;
 
-    int hTimes = 0;
-    while (!candidate.empty() && g.color[candidate.back().vertex] == maxColor
-           && heuristicSoltion.size() < maxColor)
+    vector<bool> buff(g.V, false);
+    CanSet_t     newCan;
+    verticeSet_t paritial;
+    while (candidate.size() >= lowerbound)
     {
-        hTimes++;
-        auto         start = candidate.back().vertex;
-        verticeSet_t cur{start};
+        auto [u, p] = candidate.back();
         candidate.pop_back();
-        // candidate.erase(candidate.begin());
 
-        auto newCandidate = updateCandidate(candidate, start, tau, g);
-        auto curProb      = 1.0;
+        auto ub = g.getEGOGraph(subg, u, tau, lowerbound, buff);
+        if (ub < lowerbound) continue;
+        newCan.clear();
+        for (auto [v, p] : subg.edges[u]) newCan.emplace_back(v, p);
+        auto cub = colorUpperBound(newCan, tau, subg);
+        if (cub + 1 < lowerbound) continue;
+        paritial.insert(u);
+        auto ans = branch(paritial, 1.0, newCan, lowerbound, tau, subg, ub);
+        paritial.clear();
+        if (auto s = ans.size(); s >= lowerbound)
+        {
+            lowerbound    = s + 1;
+            maximumClique = std::move(ans);
+            CandCorePrun(candidate, g, s);
+        }
+    }
+
+    return maximumClique;
+}
+
+static verticeSet_t genHeurDgre(UncertainGraph &g, double tau)
+{
+    auto const heurDgrTimes = std::min(10, static_cast<int>(g.vertices.size()));
+
+    auto vcp = g.vertices;
+    std::nth_element(vcp.begin(), vcp.begin() + heurDgrTimes, vcp.end(),
+    [&g](auto a, auto b) { return g.topkTauDegree[a] > g.topkTauDegree[b]; });
+
+    CanSet_t     newCandidate;
+    verticeSet_t heuristicSoltion;
+    verticeSet_t cur;
+    double       curProb;
+
+    for (int t = 0; t < heurDgrTimes; t++)
+    {
+        auto v = vcp[t];
+        for (auto &e : g.getVertexNeighbors(v))
+            newCandidate.emplace_back(e.v, e.p);
+        cur.emplace(v);
+        curProb = 1.0;
         while (!newCandidate.empty())
         {
-            std::sort(newCandidate.begin(), newCandidate.end(), HeurCmp);
-            auto [v, p] = newCandidate.back();
-            // auto v       = it->vertex;
-            curProb *= p;
-            cur.emplace(v);
-            // newCandidate.erase(it);
-            newCandidate.pop_back();
-            newCandidate = updateCandidate(newCandidate, v, tau / curProb, g);
+            std::sort(newCandidate.begin(), newCandidate.end(),
+            [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
+            auto [u, p]  = newCandidate.back();
+            curProb     *= p;
+            cur.emplace(u);
+            newCandidate = updateCandidate(newCandidate, u, tau / curProb, g);
         }
 
         if (cur.size() > heuristicSoltion.size())
-        {
             heuristicSoltion = std::move(cur);
-        }
-    }
-    std::cout << "Heuristic times:" << hTimes
-              << ", Heuristic size:" << heuristicSoltion.size() << "\n";
-    return heuristicSoltion;
-}
-
-static verticeSet_t
-genHeurDgre(UncertainGraph &g, double tau, CanSet_t candidate)
-{
-    verticeSet_t heuristicSoltion;
-
-    auto HeurCmp = [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; };
-
-    auto         start = candidate.back().vertex;
-    verticeSet_t cur{start};
-    candidate.pop_back();
-    // candidate.erase(candidate.begin());
-
-    auto newCandidate = updateCandidate(candidate, start, tau, g);
-    auto curProb      = 1.0;
-    while (!newCandidate.empty())
-    {
-        std::sort(newCandidate.begin(), newCandidate.end(), HeurCmp);
-        auto [v, p] = newCandidate.back();
-        // auto v       = it->vertex;
-        curProb *= p;
-        cur.emplace(v);
-        // newCandidate.erase(it);
-        newCandidate.pop_back();
-        newCandidate = updateCandidate(newCandidate, v, tau / curProb, g);
+        cur.clear();
     }
 
-    if (cur.size() > heuristicSoltion.size())
-    {
-        heuristicSoltion = std::move(cur);
-    }
-
-    std::cout << ", Heuristic size:" << heuristicSoltion.size() << "\n";
     return heuristicSoltion;
 }
 
 static verticeSet_t genHeurDegen(
-UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound
-)
+UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
 {
     // auto         maxColor = g.color[candidate.back().vertex];
     verticeSet_t heuristicSoltion;
@@ -359,8 +299,7 @@ UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound
 }
 
 static verticeSet_t genHeurColor(
-UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound
-)
+UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
 {
     // auto         maxColor = g.color[candidate.back().vertex];
     verticeSet_t heuristicSoltion;
@@ -405,8 +344,6 @@ UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound
         }
         if (heuristicSoltion.size() > lowerbound)
         {
-            std::cout << "[color] heurSize:" << heuristicSoltion.size()
-                      << ", lowerbound:" << lowerbound << "\n";
             lowerbound = heuristicSoltion.size(); // 这里表示k-core的k
             g.topKTauCore_fast(lowerbound);
             CandCorePrun(candidate, g, lowerbound);
@@ -460,87 +397,84 @@ UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound
 }
 
 vector<vID_t> searchMaximumKTauClique(
-UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype
-)
+UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype)
 {
-    iteration = 0;
-    preStart  = clock();
+    calDgreeTime.start();
+    g.topkTauDegree.resize(g.V);
 
-/*     CanSet_t candidate;
-    auto     maxDegreeVertex = g.vertices[0];
     for (auto v : g.vertices)
     {
-        //TODO: 这里换topK degree ?
-        if (g.getVertexDegree(v) > g.getVertexDegree(maxDegreeVertex))
-            maxDegreeVertex = v;
+        auto  d = 0U;
+        auto  q = 1.0;
+        auto  i = 0U;
+        auto  s = g.edges[v].size();
+        auto &n = g.edges[v];
+        for (; i != s; ++i)
+        {
+            auto p  = n[i].p;
+            q      *= p;
+            if (q < tau) break;
+            ++d;
+        }
+        g.topkTauDegree[v] = d;
+        for (; (i != s) && (n[i].p > tau); ++i);
+        n.resize(i);
     }
-    for (auto &e : g.getVertexNeighbors(maxDegreeVertex))
-    {
-        candidate.emplace_back(e.v, 1);
-    }
-    candidate.emplace_back(maxDegreeVertex, 1);
-    unsigned int hs1 = genHeurDgre(g, tau, candidate).size();
-    candidate.clear();
-    lowerbound       = std::max(hs1 + 1, lowerbound); */
+    calDgreeTime.stop();
 
+    CanSet_t     candidate;
+    verticeSet_t maximumKTauClique;
+
+    heurDgrTime.start();
+    maximumKTauClique = genHeurDgre(g, tau);
+    HeurSize          = maximumKTauClique.size();
+    lowerbound        = maximumKTauClique.size() + 1;
+    std::cout << "Heuristic size:" << lowerbound - 1 << "\n";
+
+    heurDgrTime.stop();
+
+    decompTime.start();
     g.topKTauCore(lowerbound - 1, tau);
     verticeSize_reduced = g.vertices.size();
-    degenStart          = clock();
     if (verticeSize_reduced < lowerbound)
     {
-        BBEnd = clock();
-        return {g.V};
+        decompTime.stop();
+        return vector<vID_t>(
+        maximumKTauClique.begin(), maximumKTauClique.end());
     }
 
-    auto degenOrder = g.topKCoreDecomposition(lowerbound - 1, tau, g.vertices);
+    auto degenOrder = g.topKCoreDecompose(lowerbound - 1, tau, g.vertices);
+    decompTime.stop();
 
-    // g.coloring(degenOrder);
-
-    HeurDegenStart = clock();
+    heurDgnTime.start();
     // TODO: 每次core、truss生成后重新计算candidate
-    CanSet_t candidate;
-    // for (auto v : degenOrder)
     for (auto it = degenOrder.rbegin();
          it != degenOrder.rend() && g.topkCoreNumber[*it] == g.maxCore; ++it)
     {
         candidate.emplace_back(*it, 1);
     }
-    verticeSet_t h;
-    // auto h = generateHeuristicSoltion(g, tau, candidate);
-    h             = genHeurDegen(g, tau, candidate, lowerbound);
-    HeuristicSize = h.size();
-
-    verticeSet_t maximumKTauClique;
-
-    if (HeuristicSize >= maximumKTauClique.size())
+    auto h = genHeurDegen(g, tau, candidate, lowerbound);
+    if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
+        HeurSize          = hsize;
         maximumKTauClique = std::move(h);
-        // lowerbound        = HeuristicSize + 1;
-        // g.topKTauCore_fast(lowerbound - 1);
     }
+    heurDgnTime.stop();
 
-    colorStart = clock();
-
-    // std::sort(
-    // candidate.begin(), candidate.end(),
-    // [&g](CanSetEle const a, CanSetEle const b)
-    // { return g.color[a.vertex] < g.color[b.vertex]; }
-    // );
-
-    // h = generateHeuristicSoltion(g, tau, candidate);
+    coloringTime.start();
     g.coloring(degenOrder, lowerbound - 1);
-    HeurColorStart = clock();
-    h              = genHeurColor(g, tau, candidate, lowerbound);
-    if (h.size() >= maximumKTauClique.size())
+    coloringTime.stop();
+
+    heurColorTime.start();
+    h = genHeurColor(g, tau, candidate, lowerbound);
+    if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
-        //     HeuristicSize     = h.size();
-        //     lowerbound        = h.size() + 1;
+        HeurSize          = hsize;
         maximumKTauClique = std::move(h);
-        //     g.topKTauCore_fast(lowerbound - 1);
     }
+    heurColorTime.stop();
 
-    trussStartTime = clock();
-
+    trussTime.start();
     if (algotype == algoType::truss)
     {
         // g.topKtauTruss(lowerbound - 2, tau);
@@ -549,36 +483,37 @@ UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype
     else
     {
         for (auto v : g.vertices)
-            sort(
-            g.edges[v].begin(), g.edges[v].end(),
-            [](auto const &a, auto const &b) { return a.v < b.v; }
-            );
+            sort(g.edges[v].begin(), g.edges[v].end(),
+            [](auto const &a, auto const &b) { return a.v < b.v; });
     }
     verticeSize_beforeBB = g.vertices.size();
+    trussTime.stop();
 
-    BBStart = clock();
+    brchBndTime.start();
+    if (g.vertices.size() < lowerbound)
+        return vector<vID_t>(
+        maximumKTauClique.begin(), maximumKTauClique.end());
 
     candidate.clear();
-    for (auto v : g.vertices) candidate.emplace_back(v, 1);
+    for (auto v : g.vertices)
+        candidate.emplace_back(v, 1);
 
-    if (g.vertices.size() > 0)
-    {
-        // TODO: 测试不同的order，找效果最好的
-        // std::sort(candidate.begin(), candidate.end(),
-        //           [&g](const CanSetEle a, const CanSetEle b)
-        //           { return g.color[a.vertex] < g.color[b.vertex]; });
 
-        // branch 中更新candidate的时间占大头，即判断邻居的时间最久
-        // 颜色排序虽然可以进行剪枝，但是节省的时间还没有truss最后按概率排序的时间长
-        // 因此这里保持按顶点ID排序
-        auto bClique = branch({}, 1, std::move(candidate), lowerbound, tau, g);
-        // auto bClique = branch_mHelper({}, 1, std::move(candidate),
-        // lowerbound, tau, g);
-        if (bClique.size() > maximumKTauClique.size())
-            maximumKTauClique = std::move(bClique);
-    }
+    // TODO: 测试不同的order，找效果最好的
+    // std::sort(candidate.begin(), candidate.end(),
+    //           [&g](const CanSetEle a, const CanSetEle b)
+    //           { return g.color[a.vertex] < g.color[b.vertex]; });
 
-    BBEnd = clock();
+    // branch 中更新candidate的时间占大头，即判断邻居的时间最久
+    // 颜色排序虽然可以进行剪枝，但是节省的时间还没有truss最后按概率排序的时间长
+    // 因此这里保持按顶点ID排序
+    // auto bClique = branch({}, 1, std::move(candidate), lowerbound, tau,
+    // g); auto bClique = branch({}, 1, candidate, lowerbound, tau, g);
+    auto bClique = branch_helper(std::move(candidate), lowerbound, tau, g);
+    if (bClique.size() > maximumKTauClique.size())
+        maximumKTauClique = std::move(bClique);
+
+    brchBndTime.stop();
     return vector<vID_t>(maximumKTauClique.begin(), maximumKTauClique.end());
 }
 } // namespace GraphNameSpace

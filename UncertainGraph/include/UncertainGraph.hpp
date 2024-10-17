@@ -5,7 +5,11 @@
 #include <numeric>
 #include <algorithm>
 
+#include <ctime>
+
 #include <unordered_map>
+
+#include "utils.hpp"
 
 namespace GraphNameSpace
 {
@@ -72,12 +76,8 @@ public:
 
     std::vector<unsigned int> coreColor;
 
-    UncertainGraph() = delete;
-
-    UncertainGraph(
-    vID_t _V, unsigned int _maxDegree,
-    std::vector<std::vector<edgeEle>> &&_edges, int answerSize
-    ) :
+    UncertainGraph(vID_t _V, unsigned int _maxDegree,
+    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
     V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
     sortFlag(SortBy::sortByProbability)
     {
@@ -103,18 +103,20 @@ public:
         std::vector<bool> remain(V, false);
         for (auto v : verticesRemain) remain[v] = true;
 
-        int newMaxDegree = 0;
+        // int newMaxDegree = 0;
         for (auto i : verticesRemain)
         {
-            int newDegree = 0;
-            for (auto &e : edges[i])
-            {
-                if (remain[e.v]) edges[i][newDegree++] = std::move(e);
-            }
-            edges[i].resize(newDegree);
-            newMaxDegree = std::max(newMaxDegree, newDegree);
+            std::erase_if(
+            edges[i], [&remain](edgeEle const &e) { return !remain[e.v]; });
+            // int newDegree = 0;
+            // for (auto &e : edges[i])
+            // {
+            //     if (remain[e.v]) edges[i][newDegree++] = std::move(e);
+            // }
+            // edges[i].resize(newDegree);
+            // newMaxDegree = std::max(newMaxDegree, newDegree);
         }
-        maxDegree      = newMaxDegree;
+        // maxDegree      = newMaxDegree;
         this->vertices = verticesRemain;
     }
 
@@ -126,8 +128,8 @@ public:
      * @return vector<edgeEle>::iterator
      * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    constexpr std::vector<edgeEle>::iterator
-    isNeighbor(vID_t v, vID_t u) noexcept
+    constexpr std::vector<edgeEle>::iterator isNeighbor(
+    vID_t v, vID_t u) noexcept
     {
         // 二分搜索的效果不好
         auto it = edges[v].begin();
@@ -141,19 +143,17 @@ public:
         return it;
     }
 
-    constexpr std::vector<edgeEle>::const_iterator
-    isNeighbor(vID_t v, vID_t u) const noexcept
+    constexpr std::vector<edgeEle>::const_iterator isNeighbor(
+    vID_t v, vID_t u) const noexcept
     {
         return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
     }
 
-    std::vector<edgeEle>::const_iterator
-    isNeighbor_binary(vID_t v, vID_t u) const noexcept
+    std::vector<edgeEle>::const_iterator isNeighbor_binary(
+    vID_t v, vID_t u) const noexcept
     {
-        auto it = std::lower_bound(
-        edges[v].begin(), edges[v].end(), u,
-        [](edgeEle const &a, vID_t u) { return a.v < u; }
-        );
+        auto it = std::lower_bound(edges[v].begin(), edges[v].end(), u,
+        [](edgeEle const &a, vID_t u) { return a.v < u; });
 
         if (it != edges[v].end() && it->v == u) return it;
         else return edges[v].end();
@@ -179,8 +179,7 @@ public:
      * @return std::size_t
      */
     unsigned int topTauDegree(
-    vID_t const v, double const tau, std::vector<bool> const &deleted
-    )
+    vID_t const v, double const tau, std::vector<bool> const &deleted)
     {
         unsigned int d = 0;
         auto         q = 1.0;
@@ -205,8 +204,8 @@ public:
      * @param tau
      * @return std::size_t
      */
-    std::size_t
-    toptauTriangle(std::vector<edgeEle> &commonNeighbors, double p, double tau)
+    std::size_t toptauTriangle(
+    std::vector<edgeEle> &commonNeighbors, double p, double tau)
     {
         if (p < tau) return 0;
         std::size_t count = 0;
@@ -248,9 +247,8 @@ public:
      * @param vertices
      * @return std::vector<vID_t> degeneracy order
      */
-    std::vector<vID_t> topKCoreDecomposition(
-    unsigned int k, double tau, std::vector<vID_t> &vertices
-    );
+    std::vector<vID_t> topKCoreDecompose(
+    unsigned int k, double tau, std::vector<vID_t> &vertices);
 
     void coloring(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
@@ -262,6 +260,29 @@ public:
     auto vertexUpperBound(vID_t v)
     {
         return std::min(this->topkCoreNumber[v] + 1, this->color[v]);
+    }
+
+    unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
+    double const tau, unsigned int const lowerbound,
+    std::vector<bool> &buff) const;
+
+    // std::vector<vID_t> mapping;
+
+    mutable Timer EGOtime;
+    mutable Timer getVerticesTime;
+    mutable Timer copyEdgeTime;
+    mutable Timer UBTime;
+    mutable Timer otherTime;
+
+    std::vector<double> probCoff;
+
+    // private:
+    UncertainGraph(vID_t V)
+    {
+        this->V = V;
+        this->edges.resize(V);
+        this->topkCoreNumber.resize(V);
+        this->color.resize(V);
     }
 };
 

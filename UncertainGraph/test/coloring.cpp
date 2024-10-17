@@ -22,7 +22,7 @@ int main(int argc, char *argv[])
     auto   g   = readFromFile(argv[1]);
     // auto   vertices   = g.topKTauCore(k, tau);
     g.topKTauCore(k, tau);
-    auto degenOrder = g.topKCoreDecomposition(k, tau, g.vertices);
+    auto degenOrder = g.topKCoreDecompose(k, tau, g.vertices);
     g.coloring(degenOrder);
 
     for (auto i = 1U; i < g.V; i++)
