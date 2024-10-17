@@ -3,17 +3,23 @@ cmake_minimum_required(VERSION 3.22)
 project(MaximumkTauClique)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
-# set(CMAKE_CXX_FLAGS "-O3 -Wall -Wextra")
+
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra ")
+# set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0 -fno-omit-frame-pointer -fsanitize=address")
+# set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
+# set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3")
+message("${CMAKE_CXX_FLAGS}")
+
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
+# set(CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/externals/sanitizers-cmake/cmake" ${CMAKE_MODULE_PATH})
+# find_package(Sanitizers)
+
 add_subdirectory(UncertainGraph)
-
 include_directories(${PROJECT_SOURCE_DIR}/include
-    ${PROJECT_SOURCE_DIR}/UncertainGraph/include
-    ${PROJECT_SOURCE_DIR}/Graph/include)
+    ${PROJECT_SOURCE_DIR}/UncertainGraph/include)
 
-# add_subdirectory(Graph)
 set(SOURCR_DIR ${PROJECT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
@@ -24,8 +30,20 @@ target_link_libraries(algo UncertainGraph)
 
 add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo)
+# add_sanitizers(MaximumKTauClique)
 
-enable_testing()
+# add_executable(branch ${SOURCR_DIR}/branch.cpp)
+# target_link_libraries(branch algo)
+
+# add_executable(dataProcess ${SOURCR_DIR}/dataProcess.cpp)
+# target_link_libraries(dataProcess UncertainGraph)
+
+add_executable(savetoFile ${SOURCR_DIR}/savetoFile.cpp)
+target_link_libraries(savetoFile UncertainGraph)
+
 add_executable(test_KTauClique ${TEST_DIR}/KtauClique.cpp)
 target_link_libraries(test_KTauClique algo)
-add_test(NAME test_KTauClique COMMAND $<TARGET_FILE:test_KTauClique> ${DATA_DIR}/graph.txt)
+
+enable_testing()
+
+add_test(NAME test_KTauClique COMMAND $<TARGET_FILE:test_KTauClique> ${DATA_DIR}/bio-CE-CX.bin)

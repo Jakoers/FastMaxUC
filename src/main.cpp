@@ -1,43 +1,85 @@
 #include "algo.hpp"
+#include "tools.hpp"
+#include "utils.hpp"
 
 #include <iostream>
+#include <iomanip>
 #include <fstream>
 #include <ctime>
+#include <string_view>
+#include <getopt.h>
+
 using std::cout;
 using std::endl;
 using std::fstream;
 
 using namespace GraphNameSpace;
 
-void testGenColor(std::fstream &f)
+using std::clock_t;
+using std::vector;
+using std::string_view;
+
+Timer totalTime;
+Timer readGraphTimer;
+
+void printClkLn1(char const *s, clock_t t)
 {
-    auto g     = buildFromFile_uncertain(f);
-    auto order = getDegeneracyOrder(g.toTopkTauCore(1, 0.0), 0.0);
-    auto color = getColor(g, order);
-    for (auto v : order)
-    {
-        cout << v << " color:" << color[v] << "\n";
-    }
-    cout << endl;
+    cout << s << ":\t" << t * 1.0 / CLOCKS_PER_SEC << " s.\n";
+    return;
 }
 
-bool isKTauClique(UncertainGraph &g, verticeSet_t &vertices, int k, double tau)
-{
-    auto n = vertices.size();
-    if (n < k)
-        return false;
+void printClkLn1(string_view const s, Timer t) { cout << s << ":\t" << t << "s\n"; }
 
-    auto p = 1.0;
-    for (auto it = vertices.begin(); it != vertices.end(); it++)
+void printTimeInfo(UncertainGraph const &g)
+{
+    auto fs = osFmtState(cout);
+    cout << std::scientific;
+
+    printClkLn1("readGraph", readGraphTimer);
+    printClkLn1("calDegree", calDgreeTime);
+    printClkLn1("HeurDegree", heurDgrTime);
+    printClkLn1("Decompose", decompTime);
+    printClkLn1("HeurDegen", heurDgnTime);
+    printClkLn1("coloring", coloringTime);
+    printClkLn1("HeurColor", heurColorTime);
+    printClkLn1("EdgeSort", trussTime);
+    printClkLn1("Brch&Bnd", brchBndTime);
+    printClkLn1("total time", totalTime);
+    printClkLn1("upd time", updateTime);
+    // printClkLn1("matrix time", matrixTime);
+
+    printClkLn1("egotime", g.EGOtime);
+    printClkLn1("getVert", g.getVerticesTime);
+    printClkLn1("copyEdge", g.copyEdgeTime);
+    printClkLn1("calUpBnd", g.UBTime);
+    printClkLn1("otherinfo", g.otherTime);
+    cout << fs;
+    return;
+}
+
+void printCliqueInfo(vector<vID_t> const &clique, UncertainGraph const &g)
+{
+    cout << "clique found:\t";
+    for (auto v : clique) { cout << v << "\t"; }
+    cout << "\n";
+
+    if (g.color.size() == g.V)
     {
-        for (auto jt = std::next(it); jt != vertices.end(); jt++)
-        {
-            p *= g.getEdgeProbability(*it, *jt);
-            if (p < tau)
-                return false;
-        }
+        cout << "clique colors:\t";
+        for (auto v : clique) cout << g.color[v] << "\t";
+        cout << "\n";
     }
-    return true;
+
+    if (g.topkCoreNumber.size() == g.V)
+    {
+        cout << "core numbers:\t";
+        for (auto v : clique) cout << g.topkCoreNumber[v] << "\t";
+        cout << "\n";
+    }
+
+    cout << "tau degrees:\t";
+    for (auto v : clique) cout << g.topkTauDegree[v] << "\t";
+    cout << "\n";
 }
 
 int main(int argc, char *argv[])
@@ -48,74 +90,71 @@ int main(int argc, char *argv[])
         return -1;
     }
 
-    auto f = fopen(argv[1], "r");
-    if (f == NULL)
+    readGraphTimer.start();
+    auto g = readFromFile(argv[1]);
+    readGraphTimer.stop();
+
+    int      k        = 3;
+    double   tau      = 1.0;
+    algoType algotype = algoType::core;
+
+    char const *optString = "k:t:a:";
+    int         opt;
+    optind = 2;
+    while ((opt = getopt(argc, argv, optString)) != -1)
     {
-        std::cerr << "Could not open file: " << argv[1] << std::endl;
-        return -1;
+        switch (opt)
+        {
+            case 'k': k = atoi(optarg); break;
+            case 't': tau = atof(optarg); break;
+            case 'a': algotype = algoType(atoi(optarg)); break;
+            default:
+                cout << "unknown option: " << static_cast<char>(opt) << endl;
+                break;
+        }
     }
 
-    auto readBegin = clock();
-    auto g         = buildFromFile_uncertain(f);
-    auto readEnd   = clock();
-    fclose(f);
+    auto n = g.V - 1;
+    totalTime.start();
+    auto cliqueSet = searchMaximumKTauClique(g, k, tau, algotype);
+    totalTime.stop();
+    auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
+    sort(clique.begin(), clique.end());
 
-    int    k   = atoi(argv[2]);
-    double tau = atof(argv[3]);
-
-    auto n      = g.vertices.size();
-    auto clique = searchMaximumKTauClique(g, k, tau);
+    auto curTime       = time(NULL);
+    auto curTimeStruct = localtime(&curTime);
+    cout << "begin times:" << std::put_time(curTimeStruct, "%F %T") << "\n";
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
+    cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
+         << "\n";
+    // if (!isKTauClique(g, clique, k, tau)) { cout << "wrong answer!\n"; }
+    // if (g.answerSize != -1
+    //     && clique.size() != static_cast<size_t>(g.answerSize))
+    // {
+    //     cout << "not maximum clique! Maximum clique size is " << g.answerSize
+    //          << "\n";
+    // }
 
-    if (!isKTauClique(g, clique, k, tau))
+    printCliqueInfo(clique, g);
+    printTimeInfo(g);
+
+    if (g.topkCoreNumber.size() == g.V)
+        cout << "maximum core number: " << g.maxCore << "\n";
+
+    if (g.color.size() == g.V)
     {
-        cout << "wrong answer!\n";
+        cout << "maximum color number: " << g.maxColor << "\n";
+        cout << "core color: " << g.coreColor[g.maxCore] << "\n";
     }
-
-    cout << "clique found:\t";
-    for (auto v : clique)
-    {
-        cout << v << "\t";
-    }
-    cout << "\n";
-
-    cout << "clique colors:\t";
-    for (auto v : clique)
-        cout << g.color[v] << "\t";
-    cout << "\n";
-
-    cout << "core numbers:\t";
-    for (auto v : clique)
-        cout << g.topk_tau_core_number[v] << "\t";
-    cout << "\n";
-
-    cout << "tau degrees:\t";
-    for (auto v : clique)
-        cout << g.topk_tau_core_degree[v] << "\t";
-    cout << "\n";
-
-    cout << "readGraph:\t" << (readEnd - readBegin) * 1.0 / CLOCKS_PER_SEC
-         << "s.\n";
-    cout << "kTauCore:\t"
-         << (degenStartTime - preStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "degenerate:\t"
-         << (DAGStartTime - degenStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "changedtoDAG:\t"
-         << (colorStartTime - DAGStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "coloring:\t"
-         << (HeurStartTime - colorStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "Heuristic:\t"
-         << (BBStartTime - HeurStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "Branch&Bound:\t"
-         << (BBEndTime - BBStartTime) * 1.0 / CLOCKS_PER_SEC << "s.\n";
-    cout << "total time:\t" << (BBEndTime - preStartTime) * 1.0 / CLOCKS_PER_SEC
-         << "s.\n";
-    cout << "Heuristic Size:" << HeuristicSize
+    cout << "Heuristic Size:" << HeurSize
          << ", Final Size:" << clique.size() << "\n";
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
+    cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
+    cout << "iterations: " << iteration << "\n";
+
     cout << endl;
 
     return 0;
