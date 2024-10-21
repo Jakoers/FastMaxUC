@@ -405,7 +405,7 @@ CanSet_t candidate, size_t lowerbound, double const tau, UncertainGraph &g)
     verticeSet_t maximumClique;
 
     UncertainGraph subg(g.V);
-    subg.probCoff.resize(g.maxCore + 1);
+    subg.probCoff.resize(g.maxCore + 2); // 会访问到g.maxCore+1
 #ifdef LOGPROB
     subg.probCoff[0] = 0.0;
     subg.probCoff[1] = 0.0;

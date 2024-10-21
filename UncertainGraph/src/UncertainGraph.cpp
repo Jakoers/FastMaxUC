@@ -627,9 +627,8 @@ double const tau, unsigned int const, vector<bool> &buff) const
     this->getVerticesTime.stop();
 
     this->copyEdgeTime.start();
-    using std::priority_queue;
-    priority_queue<double, vector<double>, std::greater<double>> topProb;
-    auto edgeSizeBound = maxCore * (maxCore - 1) / 2;
+    std::priority_queue<double, vector<double>, std::greater<double>> topProb;
+    auto edgeSizeBound = maxCore * (maxCore + 1) / 2;
     for (auto w : subVertices)
     {
         subg.edges[w].clear();
