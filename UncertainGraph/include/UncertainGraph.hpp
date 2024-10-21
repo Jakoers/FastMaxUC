@@ -7,7 +7,7 @@
 
 #include <ctime>
 
-#include <unordered_map>
+#include <unordered_set>
 
 #include "utils.hpp"
 
@@ -167,7 +167,7 @@ public:
      * @param v
      * @return std::vector<edgeEle>
      */
-    std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
+    // std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
 
     /**
      * @brief Get vertex v's top tau degree. edges[v] should be sorted in
@@ -179,18 +179,25 @@ public:
      * @return std::size_t
      */
     unsigned int topTauDegree(
-    vID_t const v, double const tau, std::vector<bool> const &deleted)
+    vID_t const v, double const tau, std::vector<bool> const &deleted) const
     {
-        unsigned int d = 0;
-        auto         q = 1.0;
+        auto d = 0U;
+#ifdef LOGPROB
+        auto q = 0.0;
+#else
+        auto q = 1.0;
+#endif
         for (auto [v, p] : edges[v])
         {
-            if (!deleted[v])
-            {
-                q *= p;
-                if (q < tau) break;
-                ++d;
-            }
+            if (deleted[v]) continue;
+
+#ifdef LOGPROB
+            q += p;
+#else
+            q *= p;
+#endif
+            if (q < tau) break;
+            ++d;
         }
         return d;
     }
@@ -204,26 +211,26 @@ public:
      * @param tau
      * @return std::size_t
      */
-    std::size_t toptauTriangle(
-    std::vector<edgeEle> &commonNeighbors, double p, double tau)
-    {
-        if (p < tau) return 0;
-        std::size_t count = 0;
-        for (auto [_, q] : commonNeighbors)
-        {
-            p *= q;
-            if (p < tau) break;
-            ++count;
-        }
-        return count;
-    }
+    // std::size_t toptauTriangle(
+    // std::vector<edgeEle> &commonNeighbors, double p, double tau)
+    // {
+    //     if (p < tau) return 0;
+    //     std::size_t count = 0;
+    //     for (auto [_, q] : commonNeighbors)
+    //     {
+    //         p *= q;
+    //         if (p < tau) break;
+    //         ++count;
+    //     }
+    //     return count;
+    // }
 
-    void deleteEdge(vID_t u, vID_t v)
-    {
-        auto it = isNeighbor(u, v);
-        if (it != edges[u].end() && it->p > 0) it->p = -(it->p);
-        return;
-    }
+    // void deleteEdge(vID_t u, vID_t v)
+    // {
+    //     auto it = isNeighbor(u, v);
+    //     if (it != edges[u].end() && it->p > 0) it->p = -(it->p);
+    //     return;
+    // }
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph need
@@ -257,10 +264,10 @@ public:
 
     void CTCP(unsigned int const k, double const tau);
 
-    auto vertexUpperBound(vID_t v)
-    {
-        return std::min(this->topkCoreNumber[v] + 1, this->color[v]);
-    }
+    // auto vertexUpperBound(vID_t v)
+    // {
+    //     return std::min(this->topkCoreNumber[v] + 1, this->color[v]);
+    // }
 
     unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
     double const tau, unsigned int const lowerbound,

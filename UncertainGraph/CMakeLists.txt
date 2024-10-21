@@ -6,9 +6,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED on)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
 # set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0 -fno-omit-frame-pointer -fsanitize=address")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -Wextra -O0")
+# set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0")
 
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
@@ -20,6 +20,8 @@ set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
 add_library(UncertainGraph STATIC ${SOURCR_DIR}/UncertainGraph.cpp ${SOURCR_DIR}/CTCP.cpp)
 target_link_libraries(UncertainGraph m)
+target_compile_options(UncertainGraph PUBLIC -DLOGPROB)
+
 # add_library(CTCP STATIC ${SOURCR_DIR}/CTCP.cpp)
 
 add_executable(checkUGraph ${SOURCR_DIR}/main.cpp)
