@@ -94,6 +94,9 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             }
             sscanf(buffer, "%d %d %lf", &u, &v, &p);
             if (u == v) continue;
+#ifdef LOGPROB
+            p = std::log(p);
+#endif
             edges[u].emplace_back(v, p);
             edges[v].emplace_back(u, p);
             ++degrees[u];
@@ -126,32 +129,32 @@ UncertainGraph const &g, std::string_view filename)
     return;
 }
 
-vector<edgeEle> UncertainGraph::getCommomNeighbors(vID_t u, vID_t v) const
-{
-    assert(this->sortFlag == UncertainGraph::SortBy::sortByVertexID);
-    auto const &uNeibr = getVertexNeighbors(u);
-    auto const &vNeibr = getVertexNeighbors(v);
+// vector<edgeEle> UncertainGraph::getCommomNeighbors(vID_t u, vID_t v) const
+// {
+//     assert(this->sortFlag == UncertainGraph::SortBy::sortByVertexID);
+//     auto const &uNeibr = getVertexNeighbors(u);
+//     auto const &vNeibr = getVertexNeighbors(v);
 
-    vector<edgeEle> commonNeighbours;
-    for (auto it = uNeibr.begin(), jt = vNeibr.begin();
-         it != uNeibr.end() && jt != vNeibr.end();)
-    {
-        auto un = it->v;
-        auto vn = jt->v;
-        if (un < vn) ++it;
-        else if (un > vn) ++jt;
-        else
-        {
-            if (auto up = it->p, vp = jt->p; up > 0 && vp > 0)
-                commonNeighbours.emplace_back(un, up * vp);
-            ++it;
-            ++jt;
-        }
-    }
+//     vector<edgeEle> commonNeighbours;
+//     for (auto it = uNeibr.begin(), jt = vNeibr.begin();
+//          it != uNeibr.end() && jt != vNeibr.end();)
+//     {
+//         auto un = it->v;
+//         auto vn = jt->v;
+//         if (un < vn) ++it;
+//         else if (un > vn) ++jt;
+//         else
+//         {
+//             if (auto up = it->p, vp = jt->p; up > 0 && vp > 0)
+//                 commonNeighbours.emplace_back(un, up * vp);
+//             ++it;
+//             ++jt;
+//         }
+//     }
 
-    // std::sort(commonNeighbours.begin(), commonNeighbours.end());
-    return commonNeighbours;
-}
+//     // std::sort(commonNeighbours.begin(), commonNeighbours.end());
+//     return commonNeighbours;
+// }
 
 void UncertainGraph::topKTauCore(size_t k, double tau)
 {
@@ -508,7 +511,7 @@ unsigned int k, double tau, vector<vID_t> &vertices)
     vector<unsigned int>         position(V);
     vector<vector<unsigned int>> decomposeOrder(maxDegree + 1);
     vector<bool>                 deleted(V, true);
-    topkCoreNumber = vector<unsigned int>(V, 0);
+    topkCoreNumber = vector<unsigned int>(V);
 
     for (auto v : vertices)
     {
@@ -558,19 +561,21 @@ unsigned int k, double tau, vector<vID_t> &vertices)
 void UncertainGraph::coloring(
 std::vector<vID_t> const &order, unsigned int coreNum)
 {
-    color = vector<unsigned int>(V, 0);
-    coreColor.resize(maxCore + 1, 0);
-    auto        maxColor = topkCoreNumber[order.back()] + 1;
-    vector<int> colorCount(maxColor + 1, 0);
+    color                 = vector<unsigned int>(V, 0);
+    coreColor             = vector<unsigned int>(maxCore + 1, 0);
+    auto         maxColor = topkCoreNumber[order.back()] + 1;
+    vector<bool> colorCount(maxColor + 1, false);
     for (auto it = order.rbegin(); it != order.rend(); ++it)
     {
         int v = *it;
-        if (topkCoreNumber[v] < coreNum) continue;
-        auto const neighbors = getVertexNeighbors(v);
-        for (auto [u, _] : neighbors) { colorCount[color[u]]++; }
+
+        // 所有的函数调用都传的degeneracy order
+        // if (topkCoreNumber[v] < coreNum) continue;
+        if (topkCoreNumber[v] < coreNum) break;
+        for (auto [u, _] : getVertexNeighbors(v)) colorCount[color[u]] = true;
         for (unsigned int c = 1U; c <= maxColor; ++c)
         {
-            if (colorCount[c] == 0)
+            if (!colorCount[c])
             {
                 color[v] = c;
                 break;
@@ -579,9 +584,9 @@ std::vector<vID_t> const &order, unsigned int coreNum)
         if (color[v] == 0)
         {
             color[v] = ++maxColor;
-            colorCount.push_back(0);
+            colorCount.push_back(false);
         }
-        std::fill(colorCount.begin(), colorCount.end(), 0);
+        std::fill(colorCount.begin(), colorCount.end(), false);
 
         auto &cc = coreColor[topkCoreNumber[v]];
         cc       = std::max(cc, color[v]);
@@ -652,12 +657,20 @@ double const tau, unsigned int const, vector<bool> &buff) const
         edgeStack.push_back(topProb.top());
         topProb.pop();
     }
+#ifdef LOGPROB
+    auto curProb = 0.0;
+#else
     auto curProb = 1.0;
+#endif
     for (unsigned int i = 2; i <= upperBound; ++i)
     {
         for (unsigned int j = 1; j < i; ++j)
         {
+#ifdef LOGPROB
+            curProb += edgeStack.back();
+#else
             curProb *= edgeStack.back();
+#endif
             edgeStack.pop_back();
         }
         subg.probCoff[i] = curProb;

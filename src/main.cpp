@@ -9,6 +9,8 @@
 #include <string_view>
 #include <getopt.h>
 
+#include <cmath>
+
 using std::cout;
 using std::endl;
 using std::fstream;
@@ -16,11 +18,13 @@ using std::fstream;
 using namespace GraphNameSpace;
 
 using std::clock_t;
-using std::vector;
 using std::string_view;
+using std::vector;
 
 Timer totalTime;
 Timer readGraphTimer;
+
+constexpr bool isCSV = true;
 
 void printClkLn1(char const *s, clock_t t)
 {
@@ -28,7 +32,10 @@ void printClkLn1(char const *s, clock_t t)
     return;
 }
 
-void printClkLn1(string_view const s, Timer t) { cout << s << ":\t" << t << "s\n"; }
+void printClkLn1(string_view const s, Timer t)
+{
+    cout << s << ":\t" << t << "s\n";
+}
 
 void printTimeInfo(UncertainGraph const &g)
 {
@@ -82,6 +89,18 @@ void printCliqueInfo(vector<vID_t> const &clique, UncertainGraph const &g)
     cout << "\n";
 }
 
+void printCSVInfo(string_view &filePath, size_t ansSize)
+{
+    auto fs = osFmtState(cout);
+    cout << std::scientific;
+
+    cout << filePath << "," << ansSize << "," << totalTime.elapsedTime() << ","
+         << iteration << "\n";
+
+    cout << fs;
+    return;
+}
+
 int main(int argc, char *argv[])
 {
     if (argc == 1)
@@ -94,8 +113,8 @@ int main(int argc, char *argv[])
     auto g = readFromFile(argv[1]);
     readGraphTimer.stop();
 
-    int      k        = 3;
-    double   tau      = 1.0;
+    auto     k        = 1;
+    auto     tau      = 0.0;
     algoType algotype = algoType::core;
 
     char const *optString = "k:t:a:";
@@ -116,26 +135,30 @@ int main(int argc, char *argv[])
 
     auto n = g.V - 1;
     totalTime.start();
-    auto cliqueSet = searchMaximumKTauClique(g, k, tau, algotype);
+#ifdef LOGPROB
+    auto clique = searchMaximumKTauClique(g, k, std::log(tau), algotype);
+#else
+    auto clique = searchMaximumKTauClique(g, k, tau, algotype);
+#endif
     totalTime.stop();
-    auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
+    // auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
     sort(clique.begin(), clique.end());
 
     auto curTime       = time(NULL);
     auto curTimeStruct = localtime(&curTime);
+    if constexpr (isCSV)
+    {
+        auto filePath = string_view(argv[1]);
+        filePath      = filePath.substr(filePath.find_last_of('/') + 1);
+        printCSVInfo(filePath, clique.size());
+        cout << "(";
+    }
     cout << "begin times:" << std::put_time(curTimeStruct, "%F %T") << "\n";
 
     cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
          << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
-    // if (!isKTauClique(g, clique, k, tau)) { cout << "wrong answer!\n"; }
-    // if (g.answerSize != -1
-    //     && clique.size() != static_cast<size_t>(g.answerSize))
-    // {
-    //     cout << "not maximum clique! Maximum clique size is " << g.answerSize
-    //          << "\n";
-    // }
 
     printCliqueInfo(clique, g);
     printTimeInfo(g);
@@ -148,13 +171,14 @@ int main(int argc, char *argv[])
         cout << "maximum color number: " << g.maxColor << "\n";
         cout << "core color: " << g.coreColor[g.maxCore] << "\n";
     }
-    cout << "Heuristic Size:" << HeurSize
-         << ", Final Size:" << clique.size() << "\n";
+    cout << "Heuristic Size:" << HeurSize << ", Final Size:" << clique.size()
+         << "\n";
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
     cout << "iterations: " << iteration << "\n";
 
+    if constexpr (isCSV) cout << ")\n";
     cout << endl;
 
     return 0;
