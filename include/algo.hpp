@@ -23,7 +23,7 @@ struct CanSetEle
 };
 
 using CanSet_t     = std::vector<CanSetEle>;
-using verticeSet_t = std::unordered_set<unsigned int>;
+using verticeSet_t = std::unordered_set<vID_t>;
 
 std::vector<vID_t> searchMaximumKTauClique(
 UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype);
