@@ -296,6 +296,7 @@ UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
 
     // gamble
     CandCorePrun(gambleCand, g, lowerbound - 1);
+    if (gambleCand.empty()) return heuristicSoltion;
     auto start = gambleCand.back().vertex;
     auto cur   = verticeSet_t{start};
     gambleCand.pop_back();
@@ -387,8 +388,8 @@ size_t lowerbound, double tau, UncertainGraph &g, unsigned int ub)
 
             // 如果paritial 中有个点被在toCore的过程中被删去
             // 则这个点不需要搜索了
-            std::erase_if(
-            partial, [&g, s](vID_t u) { return g.topkCoreNumber[u] < s; });
+            for (auto v : partial)
+                if (g.topkCoreNumber[v] < s) break;
 
             CandCorePrun(candidate, g, s);
             sizeUpperBound = partial.size() + candidate.size();
