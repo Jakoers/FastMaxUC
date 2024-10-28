@@ -609,7 +609,7 @@ void UncertainGraph::toDAG(vector<int> const &order)
 }
 
 unsigned int UncertainGraph::getEGOGraph(UncertainGraph &subg, vID_t const v,
-double const tau, unsigned int const, vector<bool> &buff,
+double const tau, unsigned int const lowerbound, vector<bool> &buff,
 vector<bool> const &visited) const
 {
     this->EGOtime.start();
@@ -621,6 +621,7 @@ vector<bool> const &visited) const
     {
         // if (u > v) break;
         if (visited[u]) continue;
+        if (this->topkCoreNumber[u] < (lowerbound - 1)) continue;
         subVertices.emplace_back(u);
         buff[u] = true;
     }
