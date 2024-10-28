@@ -350,7 +350,7 @@ size_t lowerbound, double tau, UncertainGraph &g, unsigned int ub)
     verticeSet_t maximumClique;
 
     auto sizeUpperBound = partial.size() + candidate.size();
-    while (sizeUpperBound >= lowerbound)
+    while (!candidate.empty() && sizeUpperBound >= lowerbound)
     {
         auto [v, p] = candidate.back();
         candidate.pop_back();
