@@ -109,7 +109,7 @@ CanSet_t const &candidate, double const tau, UncertainGraph &g)
     // TODO: 记录颜色间的最大概率
     auto n = g.maxColor + 1;
 #ifdef LOGPROB
-    vector<double> colorMaxProb(n, std::numeric_limits<double>::lowest());
+    vector<double> colorMaxProb(n, -std::numeric_limits<double>::infinity());
 #else
     vector<double> colorMaxProb(n, 0.0);
 #endif
@@ -296,7 +296,7 @@ UncertainGraph &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
 
     // gamble
     CandCorePrun(gambleCand, g, lowerbound - 1);
-    if (gambleCand.empty()) return heuristicSoltion;
+    if (gambleCand.size() < lowerbound) return heuristicSoltion;
     auto start = gambleCand.back().vertex;
     auto cur   = verticeSet_t{start};
     gambleCand.pop_back();
@@ -417,15 +417,24 @@ CanSet_t candidate, size_t lowerbound, double const tau, UncertainGraph &g)
     vector<bool> buff(g.V, false);
     CanSet_t     newCan;
     verticeSet_t paritial;
-    while (candidate.size() >= lowerbound)
-    {
-        auto [u, p] = candidate.back();
-        candidate.pop_back();
 
-        auto ub = g.getEGOGraph(subg, u, tau, lowerbound, buff);
+    vector<bool> visited(g.V, false);
+    auto         order = g.vertices;
+    std::sort(order.begin(), order.end(), [&g](vID_t a, vID_t b)
+    { return g.topkCoreNumber[a] < g.topkCoreNumber[b]; });
+
+    // while (candidate.size() >= lowerbound)
+    while (order.size() >= lowerbound)
+    {
+        auto u     = order.back();
+        visited[u] = true;
+        order.pop_back();
+
+        auto ub = g.getEGOGraph(subg, u, tau, lowerbound, buff, visited);
         if (ub < lowerbound) continue;
         newCan.clear();
-        for (auto [v, p] : subg.edges[u]) newCan.emplace_back(v, p);
+        for (auto [v, p] : subg.edges[u])
+            if (!visited[v]) { newCan.emplace_back(v, p); }
         auto cub = colorUpperBound(newCan, tau, subg);
         if (cub + 1 < lowerbound) continue;
         paritial.insert(u);
@@ -440,6 +449,15 @@ CanSet_t candidate, size_t lowerbound, double const tau, UncertainGraph &g)
             lowerbound    = s + 1;
             maximumClique = std::move(ans);
             CandCorePrun(candidate, g, s);
+
+            order.resize(candidate.size());
+            std::iota(order.begin(), order.end(), 0);
+            std::sort(order.begin(), order.end(),
+            [&candidate, &g](size_t a, size_t b)
+            {
+                return g.topkCoreNumber[candidate[a].vertex]
+                     < g.topkCoreNumber[candidate[b].vertex];
+            });
         }
     }
 
@@ -555,12 +573,12 @@ UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype)
         return vector<vID_t>(
         maximumKTauClique.begin(), maximumKTauClique.end());
 
-    candidate.clear();
-    for (auto v : g.vertices)
+        // candidate.clear();
+        // for (auto v : g.vertices)
 #ifdef LOGPROB
-        candidate.emplace_back(v, 0.0);
+        // candidate.emplace_back(v, 0.0);
 #else
-        candidate.emplace_back(v, 1.0);
+        // candidate.emplace_back(v, 1.0);
 #endif
 
     // TODO: 测试不同的order，找效果最好的

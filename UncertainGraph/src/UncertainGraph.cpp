@@ -609,7 +609,8 @@ void UncertainGraph::toDAG(vector<int> const &order)
 }
 
 unsigned int UncertainGraph::getEGOGraph(UncertainGraph &subg, vID_t const v,
-double const tau, unsigned int const, vector<bool> &buff) const
+double const tau, unsigned int const, vector<bool> &buff,
+vector<bool> const &visited) const
 {
     this->EGOtime.start();
     this->getVerticesTime.start();
@@ -618,7 +619,8 @@ double const tau, unsigned int const, vector<bool> &buff) const
     auto &subVertices = subg.vertices;
     for (auto [u, p] : neighbors)
     {
-        if (u > v) break;
+        // if (u > v) break;
+        if (visited[u]) continue;
         subVertices.emplace_back(u);
         buff[u] = true;
     }
@@ -634,7 +636,7 @@ double const tau, unsigned int const, vector<bool> &buff) const
         subg.edges[w].clear();
         for (auto [u, p] : edges[w])
         {
-            if (u > v) break;
+            // if (u > v) break;
             if (buff[u])
             {
                 subg.edges[w].emplace_back(u, p);

@@ -270,8 +270,8 @@ public:
     // }
 
     unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
-    double const tau, unsigned int const lowerbound,
-    std::vector<bool> &buff) const;
+    double const tau, unsigned int const lowerbound, std::vector<bool> &buff,
+    std::vector<bool> const &visited) const;
 
     // std::vector<vID_t> mapping;
 
