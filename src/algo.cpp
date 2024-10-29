@@ -350,11 +350,15 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
     CanSet_t     newCand;
     verticeSet_t maximumClique;
 
-    auto sizeUpperBound = partial.size() + candidate.size();
-    while (!candidate.empty() && sizeUpperBound >= lowerbound)
+    auto           sizeUpperBound = partial.size() + candidate.size();
+    vector<size_t> order(candidate.size());
+    std::iota(order.begin(), order.end(), 0UL);
+
+    while (!order.empty() && sizeUpperBound >= lowerbound)
     {
-        auto [v, p] = candidate.back();
-        candidate.pop_back();
+        auto [v, p]                  = candidate[order.back()];
+        candidate[order.back()].prob = -std::numeric_limits<double>::infinity();
+        order.pop_back();
         sizeUpperBound--;
 
         verticeSet_t nc;
@@ -392,8 +396,10 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
             for (auto v : partial)
                 if (g.topkCoreNumber[v] < s) break;
 
-            CandCorePrun(candidate, g, s);
-            sizeUpperBound = partial.size() + candidate.size();
+            // CandCorePrun(candidate, g, s);
+            std::erase_if(order, [&g, &candidate, s](size_t i)
+            { return g.topkCoreNumber[candidate[i].vertex] < s; });
+            sizeUpperBound = partial.size() + order.size();
         }
     }
 
