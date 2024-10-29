@@ -400,7 +400,7 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
     return maximumClique;
 }
 
-verticeSet_t branchHelper(CanSet_t can, size_t lb, double tau, UG &g)
+verticeSet_t branchHelper(size_t lb, double tau, UG &g)
 {
     iteration++;
     verticeSet_t maximumClique;
@@ -414,21 +414,16 @@ verticeSet_t branchHelper(CanSet_t can, size_t lb, double tau, UG &g)
     subg.probCoff[0] = 1.0;
     subg.probCoff[1] = 1.0;
 #endif
-
-    vector<size_t> order(can.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::sort(order.begin(), order.end(), [&g, &can](vID_t a, vID_t b) {
-        return g.topkCoreNumber[can[a].vertex]
-             < g.topkCoreNumber[can[b].vertex];
-    });
-
+    vector<vID_t> order = g.vertices;
+    // std::sort(order.begin(), order.end(), [&g](vID_t a, vID_t b)
+    // { return g.topkCoreNumber[a] < g.topkCoreNumber[b]; });
     vector<bool> visited(g.V, false);
     vector<bool> buff(g.V, false);
     verticeSet_t partial;
     CanSet_t     newCan;
     while (order.size() >= lb)
     {
-        auto u = can[order.back()].vertex;
+        auto u = order.back();
         order.pop_back();
         visited[u] = true;
         auto ub    = g.getEGOGraph(subg, u, tau, lb, buff, visited);
@@ -448,16 +443,8 @@ verticeSet_t branchHelper(CanSet_t can, size_t lb, double tau, UG &g)
         {
             lb            = s + 1;
             maximumClique = std::move(ans);
-            std::erase_if(can, [&g, &visited, s](CanSetEle c)
-            { return g.topkCoreNumber[c.vertex] < s || visited[c.vertex]; });
-
-            order.resize(can.size());
-            std::iota(order.begin(), order.end(), 0);
-            std::sort(
-            order.begin(), order.end(), [&can, &g](size_t a, size_t b) {
-                return g.topkCoreNumber[can[a].vertex]
-                     < g.topkCoreNumber[can[b].vertex];
-            });
+            std::erase_if(order,
+            [&g, &visited, s](vID_t v) { return g.topkCoreNumber[v] < s; });
         }
     }
 
@@ -573,25 +560,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
         return vector<vID_t>(
         maximumKTauClique.begin(), maximumKTauClique.end());
 
-        // candidate.clear();
-        // for (auto v : g.vertices)
-#ifdef LOGPROB
-        // candidate.emplace_back(v, 0.0);
-#else
-        // candidate.emplace_back(v, 1.0);
-#endif
-
-    // TODO: 测试不同的order，找效果最好的
-    // std::sort(candidate.begin(), candidate.end(),
-    //           [&g](const CanSetEle a, const CanSetEle b)
-    //           { return g.color[a.vertex] < g.color[b.vertex]; });
-
-    // branch 中更新candidate的时间占大头，即判断邻居的时间最久
-    // 颜色排序虽然可以进行剪枝，但是节省的时间还没有truss最后按概率排序的时间长
-    // 因此这里保持按顶点ID排序
-    // auto bClique = branch({}, 1, std::move(candidate), lowerbound, tau,
-    // g); auto bClique = branch({}, 1, candidate, lowerbound, tau, g);
-    auto bClique = branchHelper(std::move(candidate), lowerbound, tau, g);
+    auto bClique = branchHelper(lowerbound, tau, g);
     if (bClique.size() > maximumKTauClique.size())
         maximumKTauClique = std::move(bClique);
 
