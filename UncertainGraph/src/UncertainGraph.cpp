@@ -621,7 +621,7 @@ vector<bool> const &visited) const
     {
         // if (u > v) break;
         if (visited[u]) continue;
-        if (this->topkCoreNumber[u] < (lowerbound - 1)) continue;
+        // if (this->topkCoreNumber[u] < (lowerbound - 1)) continue;
         subVertices.emplace_back(u);
         buff[u] = true;
     }

@@ -449,6 +449,7 @@ verticeSet_t branchHelper(size_t lb, double tau, UG &g)
         {
             lb            = s + 1;
             maximumClique = std::move(ans);
+            g.topKTauCore_fast(s);
             std::erase_if(order,
             [&g, &visited, s](vID_t v) { return g.topkCoreNumber[v] < s; });
         }
