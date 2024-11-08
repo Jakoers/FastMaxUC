@@ -225,16 +225,15 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
         if (cur.size() > heuristicSoltion.size())
         {
             heuristicSoltion = std::move(cur);
-        }
-        if (auto s = heuristicSoltion.size(); s > lb)
-        {
-            lb = s + 1;
-            g.topKTauCore_fast(s);
-            CandCorePrun(candidate, g, s);
-            curHTimes = 0;
+            if (auto s = heuristicSoltion.size(); s >= lb)
+            {
+                lb = s + 1;
+                g.topKTauCore_fast(s);
+                CandCorePrun(candidate, g, s);
+                curHTimes = 0;
+            }
         }
     }
-    // std::cout << "Heuristic size:" << heuristicSoltion.size() << "\n";
     return heuristicSoltion;
 }
 
@@ -285,13 +284,13 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
         if (cur.size() > heuristicSoltion.size())
         {
             heuristicSoltion = std::move(cur);
-        }
-        if (auto s = heuristicSoltion.size(); s > lowerbound)
-        {
-            lowerbound = s + 1;
-            g.topKTauCore_fast(s);
-            CandCorePrun(candidate, g, s);
-            curHTimes = 0;
+            if (auto s = heuristicSoltion.size(); s >= lowerbound)
+            {
+                lowerbound = s + 1;
+                g.topKTauCore_fast(s);
+                CandCorePrun(candidate, g, s);
+                curHTimes = 0;
+            }
         }
     }
 
@@ -331,15 +330,14 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
     if (cur.size() > heuristicSoltion.size())
     {
         heuristicSoltion = std::move(cur);
-    }
-    if (auto s = heuristicSoltion.size(); s > lowerbound)
-    {
-        lowerbound = s + 1;
-        g.topKTauCore_fast(s);
-        CandCorePrun(candidate, g, s);
+        if (auto s = heuristicSoltion.size(); s >= lowerbound)
+        {
+            lowerbound = s + 1;
+            g.topKTauCore_fast(s);
+            CandCorePrun(candidate, g, s);
+        }
     }
 
-    // std::cout << ", Heuristic size:" << heuristicSoltion.size() << "\n";
     return heuristicSoltion;
 }
 
