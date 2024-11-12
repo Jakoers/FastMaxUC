@@ -404,10 +404,10 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
     return maximumClique;
 }
 
-verticeSet_t branchHelper(size_t lb, double tau, UG &g)
+void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
 {
     iteration++;
-    verticeSet_t maximumClique;
+    // verticeSet_t maximumClique;
 
     UG subg(g.V);
     subg.probCoff.resize(g.maxCore + 2); // 会访问到g.maxCore+1
@@ -418,14 +418,23 @@ verticeSet_t branchHelper(size_t lb, double tau, UG &g)
     subg.probCoff[0] = 1.0;
     subg.probCoff[1] = 1.0;
 #endif
-    vector<vID_t> order = g.vertices;
+
+    auto periphery = maxClique;
+    periphery.erase(std::min_element(periphery.begin(), periphery.end(),
+    [&g](vID_t a, vID_t b) { return g.edges[a].size() < g.edges[b].size(); }));
+    /*{ return g.topkCoreNumber[a] < g.topkCoreNumber[b]; }));*/
+
+    vector<vID_t> order;
+    std::copy_if(g.vertices.begin(), g.vertices.end(),
+    std::back_inserter(order),
+    [&periphery](vID_t v) { return !periphery.contains(v); });
     // std::sort(order.begin(), order.end(), [&g](vID_t a, vID_t b)
     // { return g.topkCoreNumber[a] < g.topkCoreNumber[b]; });
     vector<bool> visited(g.V, false);
     vector<bool> buff(g.V, false);
     verticeSet_t partial;
     CanSet_t     newCan;
-    while (order.size() >= lb)
+    while (!order.empty())
     {
         auto u = order.back();
         order.pop_back();
@@ -438,22 +447,27 @@ verticeSet_t branchHelper(size_t lb, double tau, UG &g)
         if (cub + 1 < lb) continue;
         partial.insert(u);
 #ifdef LOGPROB
-        auto ans = branch(partial, 0.0, newCan, lb, tau, subg, ub);
+        auto &&ans = branch(partial, 0.0, newCan, lb, tau, subg, ub);
 #else
         auto ans = branch(partial, 1.0, newCan, lb, tau, subg, ub);
 #endif
         partial.clear();
         if (auto s = ans.size(); s >= lb)
         {
-            lb            = s + 1;
-            maximumClique = std::move(ans);
+            lb = s + 1;
+            for (auto v : maxClique)
+            {
+                if (!visited[v] && !ans.contains(v)) order.push_back(v);
+            }
+            maxClique = ans;
             g.topKTauCore_fast(s);
-            std::erase_if(order,
-            [&g, &visited, s](vID_t v) { return g.topkCoreNumber[v] < s; });
+            std::erase_if(order, [&g, &maxClique, s](vID_t v)
+            { return (g.topkCoreNumber[v] < s) || maxClique.contains(v); });
+            sort(order.begin(), order.end());
         }
     }
 
-    return maximumClique;
+    return;
 }
 
 vector<vID_t> searchMaximumKTauClique(
@@ -515,7 +529,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     heurDgnTime.start();
     // TODO: 每次core、truss生成后重新计算candidate
     for (auto it = degenOrder.rbegin();
-         it != degenOrder.rend() && g.topkCoreNumber[*it] == g.maxCore; ++it)
+    it != degenOrder.rend() && g.topkCoreNumber[*it] == g.maxCore; ++it)
     {
 #ifdef LOGPROB
         candidate.emplace_back(*it, 0.0);
@@ -565,9 +579,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
         return vector<vID_t>(
         maximumKTauClique.begin(), maximumKTauClique.end());
 
-    auto bClique = branchHelper(lowerbound, tau, g);
-    if (bClique.size() > maximumKTauClique.size())
-        maximumKTauClique = std::move(bClique);
+    branchHelper(lowerbound, tau, g, maximumKTauClique);
 
     brchBndTime.stop();
     return vector<vID_t>(maximumKTauClique.begin(), maximumKTauClique.end());
