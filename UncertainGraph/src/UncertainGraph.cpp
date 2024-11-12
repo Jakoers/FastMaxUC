@@ -621,7 +621,6 @@ vector<bool> const &visited) const
     {
         // if (u > v) break;
         if (visited[u]) continue;
-        // if (this->topkCoreNumber[u] < (lowerbound - 1)) continue;
         subVertices.emplace_back(u);
         buff[u] = true;
     }
@@ -632,18 +631,42 @@ vector<bool> const &visited) const
     this->copyEdgeTime.start();
     std::priority_queue<double, vector<double>, std::greater<double>> topProb;
     auto edgeSizeBound = maxCore * (maxCore + 1) / 2;
+    bool changed       = false;
     for (auto w : subVertices)
     {
         subg.edges[w].clear();
-        for (auto [u, p] : edges[w])
+        std::copy_if(edges[w].begin(), edges[w].end(),
+        std::back_inserter(subg.edges[w]),
+        [&buff](edgeEle e) { return buff[e.v]; });
+        if (subg.edges[w].size() < lowerbound - 1)
         {
-            // if (u > v) break;
-            if (buff[u])
+            buff[w] = false;
+            changed = true;
+        }
+    }
+    while (changed)
+    {
+        changed = false;
+        std::erase_if(subVertices, [&buff](vID_t v) { return !buff[v]; });
+        for (auto w : subVertices)
+        {
+            std::erase_if(
+            subg.edges[w], [&buff](edgeEle e) { return !buff[e.v]; });
+            if (subg.edges[w].size() < lowerbound - 1)
             {
-                subg.edges[w].emplace_back(u, p);
-                if (topProb.size() < edgeSizeBound) topProb.push(p);
-                else if (topProb.top() < p) { topProb.pop(), topProb.push(p); }
+                buff[w] = false;
+                changed = true;
             }
+        }
+    }
+
+    for (auto w : subVertices)
+    {
+        for (auto [u, p] : subg.edges[w])
+        {
+            if (u > w) continue;
+            if (topProb.size() < edgeSizeBound) topProb.push(p);
+            else if (topProb.top() < p) { topProb.pop(), topProb.push(p); }
         }
     }
     for (auto v : subVertices) buff[v] = false;
