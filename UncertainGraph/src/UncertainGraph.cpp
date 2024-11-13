@@ -629,7 +629,6 @@ vector<bool> const &visited) const
     this->getVerticesTime.stop();
 
     this->copyEdgeTime.start();
-    std::priority_queue<double, vector<double>, std::greater<double>> topProb;
     auto edgeSizeBound = maxCore * (maxCore + 1) / 2;
     bool changed       = false;
     for (auto w : subVertices)
@@ -660,6 +659,11 @@ vector<bool> const &visited) const
         }
     }
 
+    for (auto v : subVertices) buff[v] = false;
+    this->copyEdgeTime.stop();
+
+    this->UBTime.start();
+    std::priority_queue<double, vector<double>, std::greater<double>> topProb;
     for (auto w : subVertices)
     {
         for (auto [u, p] : subg.edges[w])
@@ -669,10 +673,6 @@ vector<bool> const &visited) const
             else if (topProb.top() < p) { topProb.pop(), topProb.push(p); }
         }
     }
-    for (auto v : subVertices) buff[v] = false;
-    this->copyEdgeTime.stop();
-
-    this->UBTime.start();
     auto upperBound = static_cast<unsigned int>(
     std::floor((1 + std::sqrt(1 + 8 * topProb.size())) / 2));
     vector<double> edgeStack;
