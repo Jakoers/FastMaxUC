@@ -11,6 +11,8 @@
 
 #include <cmath>
 
+#include <limits>
+
 using std::cout;
 using std::endl;
 using std::fstream;
@@ -114,7 +116,7 @@ int main(int argc, char *argv[])
     readGraphTimer.stop();
 
     auto     k        = 1;
-    auto     tau      = 0.0;
+    auto     tau      = std::numeric_limits<double>::min();
     algoType algotype = algoType::core;
 
     char const *optString = "k:t:a:";
@@ -144,8 +146,9 @@ int main(int argc, char *argv[])
     // auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
     sort(clique.begin(), clique.end());
 
-    auto curTime       = time(NULL);
-    auto curTimeStruct = localtime(&curTime);
+    auto      curTime = time(NULL);
+    struct tm curTimeStruct_s;
+    auto      curTimeStruct = localtime_r(&curTime, &curTimeStruct_s);
     if constexpr (isCSV)
     {
         auto filePath = string_view(argv[1]);
