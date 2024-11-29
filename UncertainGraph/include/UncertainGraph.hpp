@@ -311,13 +311,13 @@ public:
     explicit subUG(vID_t V, vID_t maximumV, std::vector<double> &&probCoff) :
     V(V), probCoff(probCoff), maximumV(maximumV)
     {
-        vertices.reserve(V);
+        vertices.reserve(V + 1);
         edges.resize(V + 1);
-        for (auto &e : edges) e.reserve(V);
-        backward.reserve(V);
-        coreNum.resize(V);
-        colorNum.resize(V);
-        buff.assign(V, false);
+        for (auto &e : edges) e.reserve(V + 1);
+        backward.reserve(V + 1);
+        coreNum.resize(V + 1);
+        colorNum.resize(V + 1);
+        buff.assign(V + 1, false);
         foreward = std::vector<vID_t>(maximumV + 1, maximumV + 1);
     }
 
