@@ -39,7 +39,7 @@ void printClkLn1(string_view const s, Timer t)
     cout << s << ":\t" << t << "s\n";
 }
 
-void printTimeInfo(UncertainGraph const &g)
+void printTimeInfo()
 {
     auto fs = osFmtState(cout);
     cout << std::scientific;
@@ -57,11 +57,11 @@ void printTimeInfo(UncertainGraph const &g)
     printClkLn1("upd time", updateTime);
     // printClkLn1("matrix time", matrixTime);
 
-    printClkLn1("egotime", g.EGOtime);
-    printClkLn1("getVert", g.getVerticesTime);
-    printClkLn1("copyEdge", g.copyEdgeTime);
-    printClkLn1("calUpBnd", g.UBTime);
-    printClkLn1("otherinfo", g.otherTime);
+    printClkLn1("egotime", EGOtime);
+    printClkLn1("getVert", getVerticesTime);
+    printClkLn1("copyEdge", copyEdgeTime);
+    printClkLn1("calUpBnd", UBTime);
+    printClkLn1("otherinfo", otherTime);
     cout << fs;
     return;
 }
@@ -164,7 +164,7 @@ int main(int argc, char *argv[])
          << "\n";
 
     printCliqueInfo(clique, g);
-    printTimeInfo(g);
+    printTimeInfo();
 
     if (g.topkCoreNumber.size() == g.V)
         cout << "maximum core number: " << g.maxCore << "\n";

@@ -19,9 +19,8 @@ std::vector<std::size_t> argmax(Container c)
 {
     std::vector<size_t> res(c.size());
     std::iota(res.begin(), res.end(), 0);
-    std::sort(res.begin(), res.end(), [&c](size_t a, size_t b) {
-        return c[a] > c[b];
-    });
+    std::sort(
+    res.begin(), res.end(), [&c](size_t a, size_t b) { return c[a] > c[b]; });
     return res;
 }
 
@@ -30,16 +29,14 @@ std::vector<std::size_t> argmin(Container c)
 {
     std::vector<size_t> res(c.size());
     std::iota(res.begin(), res.end(), 0);
-    std::sort(res.begin(), res.end(), [&c](size_t a, size_t b) {
-        return c[a] < c[b];
-    });
+    std::sort(
+    res.begin(), res.end(), [&c](size_t a, size_t b) { return c[a] < c[b]; });
     return res;
 }
 
 template <typename T, typename U = std::remove_reference_t<T>>
 bool auto_compare(
-T &&container, std::initializer_list<typename U::value_type> initlist
-)
+T &&container, std::initializer_list<typename U::value_type> initlist)
 requires requires(T a, std::initializer_list<typename U::value_type> il) {
     { U(il) } -> std::same_as<U>;
 }
@@ -60,7 +57,7 @@ class osFmtState
     }
 
 public:
-    osFmtState(std::ostream const &os) :
+    explicit osFmtState(std::ostream const &os) :
     flags(os.flags()), precision(os.precision()), width(os.width()),
     fillChar(os.fill())
     {
@@ -76,17 +73,20 @@ private:
 #include <chrono>
 #include <cassert>
 
-template <typename T> struct is_ratio: std::false_type
+template <typename T>
+struct is_ratio: std::false_type
 {
 };
 
-template <int64_t... Ns> struct is_ratio<std::ratio<Ns...>>: std::true_type
+template <int64_t... Ns>
+struct is_ratio<std::ratio<Ns...>>: std::true_type
 {
 };
 
 #if __cplusplus >= 201'703L
 
-template <typename T> constexpr bool is_ratio_v = is_ratio<T>::value;
+template <typename T>
+constexpr bool is_ratio_v = is_ratio<T>::value;
 
 template <typename T>
 concept IsRatio = is_ratio_v<T>;
@@ -148,7 +148,7 @@ public:
     double elapsedTime() const
     {
         return std::chrono::duration_cast<
-               std::chrono::duration<double, TargetUnit>>(elapsed)
+        std::chrono::duration<double, TargetUnit>>(elapsed)
         .count();
     }
 

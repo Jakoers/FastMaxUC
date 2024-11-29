@@ -8,6 +8,7 @@
 #include <ctime>
 
 #include <unordered_set>
+#include <queue>
 
 #include "utils.hpp"
 
@@ -275,16 +276,10 @@ public:
 
     // std::vector<vID_t> mapping;
 
-    mutable Timer EGOtime;
-    mutable Timer getVerticesTime;
-    mutable Timer copyEdgeTime;
-    mutable Timer UBTime;
-    mutable Timer otherTime;
-
     std::vector<double> probCoff;
 
     // private:
-    UncertainGraph(vID_t V)
+    explicit UncertainGraph(vID_t V)
     {
         this->V = V;
         this->edges.resize(V);
@@ -295,5 +290,62 @@ public:
 
 UncertainGraph readFromFile(std::string_view filename);
 void           saveToFile(UncertainGraph const &g, std::string_view filename);
+
+class subUG
+{
+public:
+    vID_t                             V;
+    std::vector<vID_t>                vertices;
+    std::vector<double>               maxProb;
+    std::vector<std::vector<edgeEle>> edges;
+    std::vector<vID_t>                backward;
+
+    std::vector<unsigned int> coreNum;
+    std::vector<unsigned int> colorNum;
+    std::vector<double>       probCoff;
+    unsigned int              maxColor;
+    std::vector<bool>         buff;
+
+    vID_t const maximumV;
+
+    explicit subUG(vID_t V, vID_t maximumV, std::vector<double> &&probCoff) :
+    V(V), probCoff(probCoff), maximumV(maximumV)
+    {
+        vertices.reserve(V);
+        edges.resize(V + 1);
+        for (auto &e : edges) e.reserve(V);
+        backward.reserve(V);
+        coreNum.resize(V);
+        colorNum.resize(V);
+        buff.assign(V, false);
+        foreward = std::vector<vID_t>(maximumV + 1, maximumV + 1);
+    }
+
+    unsigned int getSubGraph(vID_t v, UncertainGraph const &g, double tau,
+    unsigned int lb, std::vector<bool> const &visited);
+
+    void topKTauCore_fast(std::size_t k)
+    {
+        std::vector<bool> deleted(V, true);
+        std::erase_if(vertices, [&](vID_t v) { return coreNum[v] < k; });
+        for (auto v : vertices) deleted[v] = false;
+        for (auto &edge : edges)
+            std::erase_if(
+            edge, [&deleted](edgeEle const &e) { return deleted[e.v]; });
+        return;
+    }
+
+private:
+    std::vector<vID_t>  foreward;
+    std::vector<double> edgeStack;
+    std::priority_queue<double, std::vector<double>, std::greater<double>>
+    topProb;
+};
+
+extern Timer EGOtime;
+extern Timer getVerticesTime;
+extern Timer copyEdgeTime;
+extern Timer UBTime;
+extern Timer otherTime;
 
 } // namespace GraphNameSpace

@@ -64,18 +64,15 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
     return newCan;
 }
 
-void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan,
-vID_t const v, double const target, UG const &g)
+void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan, vID_t v,
+double target, size_t remain, subUG const &g)
 {
     updateTime.start();
-    // CanSet_t newCan;
-    // newCan.reserve(can.size());
     newCan.clear();
 
-    auto et    = g.edges[v].begin();
-    auto etend = g.edges[v].end();
-    // subgraph里et->v一定小于v
-    // for (auto ct = can.begin(); ct != can.end() && et != etend && et->v < v;)
+    auto et     = g.edges[v].begin();
+    auto etend  = g.edges[v].end();
+    target     -= g.probCoff[remain - 1];
     for (auto ct = can.begin(); ct != can.end() && et != etend;)
     {
         if (et->v < ct->vertex) et++;
@@ -83,7 +80,8 @@ vID_t const v, double const target, UG const &g)
         else
         {
 #ifdef LOGPROB
-            if (auto prob = et->p + ct->prob; prob >= target)
+            if (auto prob = et->p + ct->prob;
+            prob + g.maxProb[et->v] * (remain - 1) >= target)
 #else
             if (auto prob = et->p * ct->prob; prob >= target)
 #endif
@@ -92,8 +90,8 @@ vID_t const v, double const target, UG const &g)
             ct++;
         }
     }
+
     updateTime.stop();
-    // return newCan;
     return;
 }
 
@@ -105,7 +103,8 @@ CanSet_t &can, UG const &g, unsigned int const coreNum)
     return;
 }
 
-unsigned int colorUpperBound(CanSet_t const &candidate, double const tau, UG &g)
+unsigned int colorUpperBound(
+CanSet_t const &candidate, double const tau, subUG &g)
 {
     // TODO: 记录颜色间的最大概率
     auto n = g.maxColor + 1;
@@ -117,7 +116,7 @@ unsigned int colorUpperBound(CanSet_t const &candidate, double const tau, UG &g)
     // vector<vector<vID_t>> colorGroups(n);
     for (auto [u, p] : candidate)
     {
-        auto c          = g.color[u];
+        auto c          = g.colorNum[u];
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
     sort(colorMaxProb.begin(), colorMaxProb.end(),
@@ -342,7 +341,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
 }
 
 verticeSet_t branch(verticeSet_t &partial, double curProb, CanSet_t &candidate,
-size_t lowerbound, double tau, UG &g, unsigned int ub)
+size_t lowerbound, double tau, subUG &g, unsigned int ub)
 {
     ++iteration;
     CanSet_t     newCand;
@@ -362,8 +361,10 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
         verticeSet_t nc;
 #ifdef LOGPROB
         auto newProb = curProb + p;
-        updateCandidate_linary(candidate, newCand, v, tau - newProb, g);
+        updateCandidate_linary(candidate, newCand, v, tau - newProb,
+        std::max(static_cast<size_t>(1u), lowerbound - partial.size() - 1), g);
 #else
+        // ! 这个函数的参数不对
         auto newProb = curProb * p;
         updateCandidate_linary(candidate, newCand, v, tau / newProb, g);
 #endif
@@ -392,11 +393,11 @@ size_t lowerbound, double tau, UG &g, unsigned int ub)
             // 如果paritial 中有个点被在toCore的过程中被删去
             // 则这个点不需要搜索了
             for (auto v : partial)
-                if (g.topkCoreNumber[v] < s) break;
+                if (g.coreNum[v] < s) break;
 
             // CandCorePrun(candidate, g, s);
             std::erase_if(order, [&g, &candidate, s](size_t i)
-            { return g.topkCoreNumber[candidate[i].vertex] < s; });
+            { return g.coreNum[candidate[i].vertex] < s; });
             sizeUpperBound = partial.size() + order.size();
         }
     }
@@ -409,15 +410,18 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     iteration++;
     // verticeSet_t maximumClique;
 
-    UG subg(g.V);
-    subg.probCoff.resize(g.maxCore + 2); // 会访问到g.maxCore+1
+    vector<double> probCoff(g.maxCore + 2);
 #ifdef LOGPROB
-    subg.probCoff[0] = 0.0;
-    subg.probCoff[1] = 0.0;
+    probCoff[0] = 0.0;
+    probCoff[1] = 0.0;
 #else
-    subg.probCoff[0] = 1.0;
-    subg.probCoff[1] = 1.0;
+    probCoff[0] = 1.0;
+    probCoff[1] = 1.0;
 #endif
+    size_t maxDegree = 0;
+    for (auto v : g.vertices)
+        maxDegree = std::max(maxDegree, g.edges[v].size());
+    subUG subg(maxDegree, g.V, std::move(probCoff));
 
     auto periphery = maxClique;
     periphery.erase(std::min_element(periphery.begin(), periphery.end(),
@@ -439,13 +443,13 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         auto u = order.back();
         order.pop_back();
         visited[u] = true;
-        auto ub    = g.getEGOGraph(subg, u, tau, lb, buff, visited);
+        auto ub    = subg.getSubGraph(u, g, tau, lb, visited);
         if (ub < lb) continue;
         newCan.clear();
-        for (auto [v, p] : subg.edges[u]) newCan.emplace_back(v, p);
+        for (auto [v, p] : subg.edges[0]) newCan.emplace_back(v, p);
         auto cub = colorUpperBound(newCan, tau, subg);
         if (cub + 1 < lb) continue;
-        partial.insert(u);
+        partial.insert(0);
 #ifdef LOGPROB
         auto &&ans = branch(partial, 0.0, newCan, lb, tau, subg, ub);
 #else
@@ -459,7 +463,8 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
             {
                 if (!visited[v] && !ans.contains(v)) order.push_back(v);
             }
-            maxClique = ans;
+            maxClique.clear();
+            for (auto v : ans) maxClique.insert(subg.backward[v]);
             g.topKTauCore_fast(s);
             std::erase_if(order, [&g, &maxClique, s](vID_t v)
             { return (g.topkCoreNumber[v] < s) || maxClique.contains(v); });
@@ -499,7 +504,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
             ++d;
         }
         g.topkTauDegree[v] = d;
-        for (; (i != s) && (n[i].p > tau); ++i);
+        for (; (i != s) && (n[i].p > tau); ++i) {}
         n.resize(i);
     }
     calDgreeTime.stop();

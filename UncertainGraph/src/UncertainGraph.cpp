@@ -5,12 +5,11 @@
 #include <iostream>
 
 #include <unordered_set>
-#include <unordered_map>
-#include <queue>
 
 #include <cmath>
 
 #include <algorithm>
+#include <limits>
 
 using namespace GraphNameSpace;
 
@@ -19,9 +18,14 @@ using std::cerr;
 using std::endl;
 
 using std::queue;
-using std::unordered_map;
 using std::unordered_set;
 using std::vector;
+
+Timer GraphNameSpace::EGOtime;
+Timer GraphNameSpace::getVerticesTime;
+Timer GraphNameSpace::copyEdgeTime;
+Timer GraphNameSpace::UBTime;
+Timer GraphNameSpace::otherTime;
 
 static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
@@ -608,74 +612,89 @@ void UncertainGraph::toDAG(vector<int> const &order)
     }
 }
 
-unsigned int UncertainGraph::getEGOGraph(UncertainGraph &subg, vID_t const v,
-double const tau, unsigned int const lowerbound, vector<bool> &buff,
-vector<bool> const &visited) const
+unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, double tau,
+unsigned int lb, std::vector<bool> const &visited)
 {
-    this->EGOtime.start();
-    this->getVerticesTime.start();
-    auto const &neighbors = getVertexNeighbors(v);
-    subg.vertices.clear();
-    auto &subVertices = subg.vertices;
-    for (auto [u, p] : neighbors)
-    {
-        // if (u > v) break;
-        if (visited[u]) continue;
-        subVertices.emplace_back(u);
-        buff[u] = true;
-    }
-    subVertices.push_back(v);
-    buff[v] = true;
-    this->getVerticesTime.stop();
+    EGOtime.start();
+    maxProb.clear();
+    backward.clear();
 
-    this->copyEdgeTime.start();
-    auto edgeSizeBound = maxCore * (maxCore + 1) / 2;
-    bool changed       = false;
-    for (auto w : subVertices)
+    getVerticesTime.start();
+    // foreward[v] = 0; //! 防止出现重复的跟0相关的边，v不放入foreward
+    backward.push_back(v);
+    edges[0].clear();
+    buff[0] = true;
+    for (auto [u, p] : g.edges[v])
     {
-        subg.edges[w].clear();
-        std::copy_if(edges[w].begin(), edges[w].end(),
-        std::back_inserter(subg.edges[w]),
-        [&buff](edgeEle e) { return buff[e.v]; });
-        if (subg.edges[w].size() < lowerbound - 1)
+        if (visited[u]) continue;
+        vID_t u0    = backward.size();
+        foreward[u] = u0;
+        buff[u0]    = true;
+        backward.push_back(u);
+        edges[u0].clear();
+        edges[u0].emplace_back(0, p);
+        edges[0].emplace_back(u0, p);
+    }
+
+    vertices.resize(backward.size());
+    std::iota(vertices.begin(), vertices.end(), 0U);
+    getVerticesTime.stop();
+
+    copyEdgeTime.start();
+    bool changed = false;
+    for (auto u0 = 1U; u0 < backward.size(); u0++)
+    {
+        auto u = backward[u0];
+        for (auto [w, p] : g.edges[u])
         {
-            buff[w] = false;
-            changed = true;
+            if (auto w0 = foreward[w]; w0 != maximumV + 1 && buff[w0])
+            {
+                edges[u0].emplace_back(w0, p);
+            }
+        }
+        if (edges[u0].size() < lb - 1)
+        {
+            changed  = true;
+            buff[u0] = false;
         }
     }
+
+    for (auto u : backward) foreward[u] = maximumV + 1;
+
     while (changed)
     {
         changed = false;
-        std::erase_if(subVertices, [&buff](vID_t v) { return !buff[v]; });
-        for (auto w : subVertices)
+        std::erase_if(vertices, [&](vID_t v) { return !buff[v]; });
+        for (auto u0 : vertices)
         {
-            std::erase_if(
-            subg.edges[w], [&buff](edgeEle e) { return !buff[e.v]; });
-            if (subg.edges[w].size() < lowerbound - 1)
+            std::erase_if(edges[u0], [&](edgeEle e) { return !buff[e.v]; });
+            if (edges[u0].size() < lb - 1)
             {
-                buff[w] = false;
-                changed = true;
+                changed  = true;
+                buff[u0] = false;
             }
         }
     }
 
-    for (auto v : subVertices) buff[v] = false;
-    this->copyEdgeTime.stop();
+    for (auto v : vertices) buff[v] = false;
+    copyEdgeTime.stop();
 
-    this->UBTime.start();
-    std::priority_queue<double, vector<double>, std::greater<double>> topProb;
-    for (auto w : subVertices)
+    UBTime.start();
+    maxProb.assign(backward.size(), -std::numeric_limits<double>::max());
+    auto edgeSizeBound = g.maxCore * (g.maxCore + 1) / 2;
+    for (auto w : vertices)
     {
-        for (auto [u, p] : subg.edges[w])
+        for (auto [u, p] : edges[w])
         {
-            if (u > w) continue;
+            if (u > w) break;
             if (topProb.size() < edgeSizeBound) topProb.push(p);
             else if (topProb.top() < p) { topProb.pop(), topProb.push(p); }
+            maxProb[w] = std::max(maxProb[w], p);
+            maxProb[u] = std::max(maxProb[u], p);
         }
     }
-    auto upperBound = static_cast<unsigned int>(
-    std::floor((1 + std::sqrt(1 + 8 * topProb.size())) / 2));
-    vector<double> edgeStack;
+    unsigned int upperBound
+    = std::floor((1 + std::sqrt(1 + 8 * topProb.size())) / 2);
     edgeStack.reserve(topProb.size());
     while (!topProb.empty())
     {
@@ -698,29 +717,21 @@ vector<bool> const &visited) const
 #endif
             edgeStack.pop_back();
         }
-        subg.probCoff[i] = curProb;
-        if (curProb < tau) upperBound = i;
+        probCoff[i] = curProb;
+        if (curProb < tau) upperBound = i - 1;
     }
-    this->UBTime.stop();
+    edgeStack.clear();
+    UBTime.stop();
 
-    this->otherTime.start();
-    for (auto v : subg.vertices)
+    otherTime.start();
+    maxColor = 0;
+    for (auto w : vertices)
     {
-        subg.topkCoreNumber[v] = this->topkCoreNumber[v];
+        coreNum[w]  = g.topkCoreNumber[backward[w]];
+        colorNum[w] = g.color[backward[w]];
+        maxColor    = std::max(maxColor, colorNum[w]);
     }
-
-    // subg.coloring(degeneracyOrder, lowerbound - 1);
-    for (auto v : subg.vertices) { subg.color[v] = this->color[v]; }
-    subg.maxColor = this->maxColor;
-
-    // for (auto i : subg.vertices)
-    // {
-    //     auto &subEdges = subg.edges;
-    //     sort(subEdges[i].begin(), subEdges[i].end(), [](auto a, auto b) {
-    //         return a.v < b.v;
-    //     });
-    // }
-    this->otherTime.stop();
-    this->EGOtime.stop();
+    otherTime.stop();
+    EGOtime.stop();
     return upperBound;
 }
