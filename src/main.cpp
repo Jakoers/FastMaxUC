@@ -39,29 +39,52 @@ void printClkLn1(string_view const s, Timer t)
     cout << s << ":\t" << t << "s\n";
 }
 
+void printClkProp(string_view const key, Timer s, Timer t)
+{
+    cout << key << ":\t" << s << "s" << "\t" << std::fixed
+         << std::setprecision(2) << s.elapsedTime() / t.elapsedTime() * 100
+         << "%"
+         << "\n";
+    cout << std::scientific;
+}
+
 void printTimeInfo()
 {
     auto fs = osFmtState(cout);
     cout << std::scientific;
 
     printClkLn1("readGraph", readGraphTimer);
-    printClkLn1("calDegree", calDgreeTime);
-    printClkLn1("HeurDegree", heurDgrTime);
-    printClkLn1("Decompose", decompTime);
-    printClkLn1("HeurDegen", heurDgnTime);
-    printClkLn1("coloring", coloringTime);
-    printClkLn1("HeurColor", heurColorTime);
-    printClkLn1("EdgeSort", trussTime);
-    printClkLn1("Brch&Bnd", brchBndTime);
+    cout << "\n------";
+    printClkProp("Preprocess", PreProTime, totalTime);
+    printClkProp("calDegree", calDgreeTime, PreProTime);
+    printClkProp("HeurDegree", heurDgrTime, PreProTime);
+    printClkProp("Decompose", decompTime, PreProTime);
+    printClkProp("HeurDegen", heurDgnTime, PreProTime);
+    printClkProp("coloring", coloringTime, PreProTime);
+    printClkProp("HeurColor", heurColorTime, PreProTime);
+    printClkProp("EdgeSort", trussTime, PreProTime);
+    cout << "\n------";
+    printClkProp("Branch&Bound", brchBndTime, totalTime);
+    printClkProp("helperInit", helperInit, brchBndTime);
+    printClkProp("helperVer", helperVert, brchBndTime);
+    printClkProp("egotime", EGOtime, brchBndTime);
+    printClkProp("\tgetVert", getVerticesTime, EGOtime);
+    printClkProp("\tcopyEdge", copyEdgeTime, EGOtime);
+    printClkProp("\tcalUpBnd", UBTime, EGOtime);
+    printClkProp("\totherinfo", otherTime, EGOtime);
+    printClkProp("\tsortEdge", sortTime, EGOtime);
+    printClkProp("CanInit", helperCand, brchBndTime);
+    printClkProp("colorUB", helperclUB, brchBndTime);
+    printClkProp("branchTime", Helperbrch, brchBndTime);
+    printClkProp("\tsortOrder", brchOrder, Helperbrch);
+    printClkProp("\tupdateCan", brchUpdate, Helperbrch);
+    printClkProp("\tnewAnsUpd", brchNewAns, Helperbrch);
+    printClkProp("\tcolorBound", brchBound, Helperbrch);
+    printClkProp("helperCore", helperCore, brchBndTime);
+    cout << "\n-----";
     printClkLn1("total time", totalTime);
-    printClkLn1("upd time", updateTime);
-    // printClkLn1("matrix time", matrixTime);
-
-    printClkLn1("egotime", EGOtime);
-    printClkLn1("getVert", getVerticesTime);
-    printClkLn1("copyEdge", copyEdgeTime);
-    printClkLn1("calUpBnd", UBTime);
-    printClkLn1("otherinfo", otherTime);
+    cout << "\n";
+    // printClkLn1("upd time", updateTime);
     cout << fs;
     return;
 }
@@ -180,6 +203,7 @@ int main(int argc, char *argv[])
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
     cout << "iterations: " << iteration << "\n";
+    cout << "max subgraph size: " << BranchmaxDegree << "\n";
 
     if constexpr (isCSV) cout << ")\n";
     cout << endl;

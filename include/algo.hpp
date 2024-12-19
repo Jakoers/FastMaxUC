@@ -28,6 +28,7 @@ using verticeSet_t = std::unordered_set<vID_t>;
 std::vector<vID_t> searchMaximumKTauClique(
 UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype);
 
+extern Timer PreProTime;
 extern Timer calDgreeTime;
 extern Timer heurDgrTime;
 extern Timer decompTime;
@@ -35,8 +36,19 @@ extern Timer heurDgnTime;
 extern Timer coloringTime;
 extern Timer heurColorTime;
 extern Timer trussTime;
+
 extern Timer brchBndTime;
-extern Timer updateTime;
+extern Timer brchOrder;
+extern Timer brchUpdate;
+extern Timer brchNewAns;
+extern Timer brchBound;
+
+extern Timer helperInit;
+extern Timer helperCore;
+extern Timer helperVert;
+extern Timer helperclUB;
+extern Timer Helperbrch;
+extern Timer helperCand;
 
 extern size_t HeurSize;
 
@@ -44,7 +56,12 @@ extern size_t verticeSize_reduced;
 extern size_t verticeSize_beforeBB;
 
 extern size_t iteration;
+extern size_t BranchmaxDegree;
 
-extern std::clock_t matrixTime;
+extern Timer fastCoreTime;
+
+// extern Timer updateTime;
+
+// extern std::clock_t matrixTime;
 
 } // namespace GraphNameSpace

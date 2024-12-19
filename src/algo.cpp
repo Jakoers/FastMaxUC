@@ -15,6 +15,7 @@ using std::vector;
 
 namespace GraphNameSpace
 {
+Timer PreProTime;
 Timer calDgreeTime;
 Timer heurDgrTime;
 Timer decompTime;
@@ -25,10 +26,14 @@ Timer trussTime;
 Timer brchBndTime;
 Timer updateTime;
 
+
+Timer fastCoreTime;
+
 size_t HeurSize;
 size_t verticeSize_reduced;
 size_t verticeSize_beforeBB;
 
+size_t BranchmaxDegree = 0;
 size_t iteration = 0;
 
 using UG = UncertainGraph;
@@ -67,7 +72,6 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
 void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan, vID_t v,
 double target, size_t remain, subUG const &g)
 {
-    updateTime.start();
     newCan.clear();
 
     auto et     = g.edges[v].begin();
@@ -90,8 +94,6 @@ double target, size_t remain, subUG const &g)
             ct++;
         }
     }
-
-    updateTime.stop();
     return;
 }
 
@@ -100,6 +102,14 @@ CanSet_t &can, UG const &g, unsigned int const coreNum)
 {
     std::erase_if(
     can, [&](CanSetEle c) { return g.topkCoreNumber[c.vertex] < coreNum; });
+    return;
+}
+
+static inline void CandCorePrun(
+CanSet_t &can, subUG const &g, unsigned int const coreNum)
+{
+    std::erase_if(
+    can, [&](CanSetEle &c) { return g.coreNum[c.vertex] < coreNum; });
     return;
 }
 
@@ -340,6 +350,12 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
     return heuristicSoltion;
 }
 
+Timer brchOrder;
+Timer brchUpdate;
+Timer brchNewAns;
+Timer brchBound;
+
+
 verticeSet_t branch(verticeSet_t &partial, double curProb, CanSet_t &candidate,
 size_t lowerbound, double tau, subUG &g, unsigned int ub)
 {
@@ -347,16 +363,25 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     CanSet_t     newCand;
     verticeSet_t maximumClique;
 
-    auto           sizeUpperBound = partial.size() + candidate.size();
+    // auto sizeUpperBound = partial.size() + candidate.size();
+    auto           sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
+    brchOrder.start();
     vector<size_t> order(candidate.size());
     std::iota(order.begin(), order.end(), 0UL);
-
-    while (!order.empty() && sizeUpperBound >= lowerbound)
+    std::sort(order.begin(), order.end(), [&candidate, &g](size_t a, size_t b)
     {
+        return g.edges[candidate[a].vertex].size()
+             > g.edges[candidate[b].vertex].size();
+    });
+    brchOrder.stop();
+
+    // while (!candidate.empty() && sizeUpperBound >= lowerbound)
+    while (order.size() >= sizeLowerBound)
+    {
+        brchUpdate.start();
         auto [v, p]                  = candidate[order.back()];
         candidate[order.back()].prob = -std::numeric_limits<double>::infinity();
         order.pop_back();
-        sizeUpperBound--;
 
         verticeSet_t nc;
 #ifdef LOGPROB
@@ -368,22 +393,29 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
         auto newProb = curProb * p;
         updateCandidate_linary(candidate, newCand, v, tau / newProb, g);
 #endif
+        brchUpdate.stop();
         if (newCand.size() == 0)
         {
+            brchNewAns.start();
             if (partial.size() + 1 < lowerbound) continue;
             nc = partial;
             nc.insert(v);
             g.topKTauCore_fast(nc.size());
+            brchNewAns.stop();
         }
         else
         {
+            brchBound.start();
             // 只对大clique效果好，大部分时间都是在处理小clique
             auto cub = colorUpperBound(newCand, tau, g);
+            brchBound.stop();
             if (cub + partial.size() + 1 < lowerbound) continue;
             partial.insert(v);
             nc = branch(partial, newProb, newCand, lowerbound, tau, g, ub);
             partial.erase(v);
         }
+
+        brchNewAns.start();
         if (auto s = nc.size(); s >= lowerbound)
         {
             lowerbound    = s + 1;
@@ -395,21 +427,29 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             for (auto v : partial)
                 if (g.coreNum[v] < s) break;
 
-            // CandCorePrun(candidate, g, s);
-            std::erase_if(order, [&g, &candidate, s](size_t i)
-            { return g.coreNum[candidate[i].vertex] < s; });
-            sizeUpperBound = partial.size() + order.size();
+            std::erase_if(candidate,
+            [&g, s](CanSetEle c) { return g.coreNum[c.vertex] < s; });
+            sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
         }
+        brchNewAns.stop();
     }
 
     return maximumClique;
 }
+
+Timer helperInit;
+Timer helperCore;
+Timer helperVert;
+Timer helperclUB;
+Timer Helperbrch;
+Timer helperCand;
 
 void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
 {
     iteration++;
     // verticeSet_t maximumClique;
 
+    helperInit.start();
     vector<double> probCoff(g.maxCore + 2);
 #ifdef LOGPROB
     probCoff[0] = 0.0;
@@ -418,7 +458,8 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     probCoff[0] = 1.0;
     probCoff[1] = 1.0;
 #endif
-    size_t maxDegree = 0;
+    // size_t maxDegree = 0;
+    auto &maxDegree = BranchmaxDegree;
     for (auto v : g.vertices)
         maxDegree = std::max(maxDegree, g.edges[v].size());
     subUG subg(maxDegree, g.V, std::move(probCoff));
@@ -438,17 +479,25 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     vector<bool> buff(g.V, false);
     verticeSet_t partial;
     CanSet_t     newCan;
+    helperInit.stop();
     while (!order.empty())
     {
+        helperVert.start();
         auto u = order.back();
         order.pop_back();
         visited[u] = true;
-        auto ub    = subg.getSubGraph(u, g, tau, lb, visited);
+        helperVert.stop();
+        auto ub = subg.getSubGraph(u, g, tau, lb, visited);
         if (ub < lb) continue;
+        helperCand.start();
         newCan.clear();
         for (auto [v, p] : subg.edges[0]) newCan.emplace_back(v, p);
+        helperCand.stop();
+        helperclUB.start();
         auto cub = colorUpperBound(newCan, tau, subg);
+        helperclUB.stop();
         if (cub + 1 < lb) continue;
+        Helperbrch.start();
         partial.insert(0);
 #ifdef LOGPROB
         auto &&ans = branch(partial, 0.0, newCan, lb, tau, subg, ub);
@@ -456,8 +505,12 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         auto ans = branch(partial, 1.0, newCan, lb, tau, subg, ub);
 #endif
         partial.clear();
+        Helperbrch.stop();
+
+        helperCore.start();
         if (auto s = ans.size(); s >= lb)
         {
+            fastCoreTime.start();
             lb = s + 1;
             for (auto v : maxClique)
             {
@@ -469,7 +522,9 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
             std::erase_if(order, [&g, &maxClique, s](vID_t v)
             { return (g.topkCoreNumber[v] < s) || maxClique.contains(v); });
             sort(order.begin(), order.end());
+            fastCoreTime.stop();
         }
+        helperCore.stop();
     }
 
     return;
@@ -478,6 +533,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
 vector<vID_t> searchMaximumKTauClique(
 UG &g, unsigned int lowerbound, double tau, algoType algotype)
 {
+    PreProTime.start();
     calDgreeTime.start();
 
     g.topkTauDegree.resize(g.V);
@@ -578,7 +634,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     }
     verticeSize_beforeBB = g.vertices.size();
     trussTime.stop();
-
+    PreProTime.stop();
     brchBndTime.start();
     if (g.vertices.size() < lowerbound)
         return vector<vID_t>(

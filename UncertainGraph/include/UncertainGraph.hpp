@@ -342,10 +342,13 @@ private:
     topProb;
 };
 
+// subUGMatrix
+
 extern Timer EGOtime;
 extern Timer getVerticesTime;
 extern Timer copyEdgeTime;
 extern Timer UBTime;
 extern Timer otherTime;
+extern Timer sortTime;
 
 } // namespace GraphNameSpace

@@ -26,6 +26,7 @@ Timer GraphNameSpace::getVerticesTime;
 Timer GraphNameSpace::copyEdgeTime;
 Timer GraphNameSpace::UBTime;
 Timer GraphNameSpace::otherTime;
+Timer GraphNameSpace::sortTime;
 
 static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
@@ -732,6 +733,24 @@ unsigned int lb, std::vector<bool> const &visited)
         maxColor    = std::max(maxColor, colorNum[w]);
     }
     otherTime.stop();
+
+    sortTime.start();
+    // for (auto &edge : edges)
+    // {
+    //     sort(edge.begin(), edge.end(),
+    //     [&](edgeEle a, edgeEle b) { return (a.v < b.v); });
+    // }
+
+    // for (auto &edge : edges)
+    // {
+    //     sort(edge.begin(), edge.end(), [&](edgeEle a, edgeEle b)
+    //     {
+    //         return (edges[a.v].size() > edges[b.v].size())
+    //             || (edges[a.v].size() == edges[b.v].size() && a.v < b.v);
+    //     });
+    // }
+    sortTime.stop();
+
     EGOtime.stop();
     return upperBound;
 }
