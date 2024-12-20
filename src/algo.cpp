@@ -26,7 +26,6 @@ Timer trussTime;
 Timer brchBndTime;
 Timer updateTime;
 
-
 Timer fastCoreTime;
 
 size_t HeurSize;
@@ -34,7 +33,7 @@ size_t verticeSize_reduced;
 size_t verticeSize_beforeBB;
 
 size_t BranchmaxDegree = 0;
-size_t iteration = 0;
+size_t iteration       = 0;
 
 using UG = UncertainGraph;
 
@@ -355,7 +354,6 @@ Timer brchUpdate;
 Timer brchNewAns;
 Timer brchBound;
 
-
 verticeSet_t branch(verticeSet_t &partial, double curProb, CanSet_t &candidate,
 size_t lowerbound, double tau, subUG &g, unsigned int ub)
 {
@@ -364,7 +362,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     verticeSet_t maximumClique;
 
     // auto sizeUpperBound = partial.size() + candidate.size();
-    auto           sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
+    auto sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
     brchOrder.start();
     vector<size_t> order(candidate.size());
     std::iota(order.begin(), order.end(), 0UL);
@@ -396,8 +394,8 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
         brchUpdate.stop();
         if (newCand.size() == 0)
         {
-            brchNewAns.start();
             if (partial.size() + 1 < lowerbound) continue;
+            brchNewAns.start();
             nc = partial;
             nc.insert(v);
             g.topKTauCore_fast(nc.size());
@@ -462,7 +460,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     auto &maxDegree = BranchmaxDegree;
     for (auto v : g.vertices)
         maxDegree = std::max(maxDegree, g.edges[v].size());
-    subUG subg(maxDegree, g.V, std::move(probCoff));
+    subUG subg(maxDegree + 1, g.V, std::move(probCoff));
 
     auto periphery = maxClique;
     periphery.erase(std::min_element(periphery.begin(), periphery.end(),
@@ -580,6 +578,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     if (verticeSize_reduced < lowerbound)
     {
         decompTime.stop();
+        PreProTime.stop();
         return vector<vID_t>(
         maximumKTauClique.begin(), maximumKTauClique.end());
     }

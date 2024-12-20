@@ -18,15 +18,16 @@ using std::cerr;
 using std::endl;
 
 using std::queue;
+using std::set;
 using std::unordered_set;
 using std::vector;
 
 Timer GraphNameSpace::EGOtime;
 Timer GraphNameSpace::getVerticesTime;
 Timer GraphNameSpace::copyEdgeTime;
+Timer GraphNameSpace::coPrueTime;
 Timer GraphNameSpace::UBTime;
 Timer GraphNameSpace::otherTime;
-Timer GraphNameSpace::sortTime;
 
 static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
@@ -507,6 +508,102 @@ void UncertainGraph::topKtauTruss(size_t k, double tau)
     }
 }
 */
+
+struct LayerHeap
+{
+    LayerHeap(int V, size_t maxDegree)
+    {
+        layers.resize(maxDegree + 1);
+        position.resize(V);
+    }
+
+    void insert(vID_t v, unsigned int layer)
+    {
+        assert(layer < layers.size());
+        position[v] = layers[layer].size();
+        layers[layer].emplace_back(v, false);
+    }
+
+    std::pair<vID_t, bool> get(int layer) { return layers[layer].back(); }
+
+    void pop(int layer) { layers[layer].pop_back(); }
+
+    void move(vID_t v, bool fake, int from, int to)
+    {
+        auto w                    = layers[from].back();
+        layers[from][position[v]] = w;
+        position[w.first]         = position[v];
+        layers[from].pop_back();
+
+        position[v] = layers[to].size();
+        layers[to].emplace_back(v, fake);
+        return;
+    }
+
+    vector<int>                            position;
+    vector<vector<std::pair<vID_t, bool>>> layers;
+};
+
+vector<vID_t> UncertainGraph::topKCoreDecompose(
+unsigned int k, double tau, vector<vID_t> &vertices)
+{
+    vector<set<vID_t>> fakeDegree(V);
+    vector<bool>       deleted(V, true);
+    topkCoreNumber = vector<unsigned int>(V);
+
+    size_t maxDegree = 0;
+    for (auto v : vertices) deleted[v] = false;
+    for (auto v : vertices)
+    {
+        fakeDegree[v] = std::move(getTopNeighbors(v, tau, deleted));
+        maxDegree     = std::max(maxDegree, fakeDegree[v].size());
+    }
+
+    LayerHeap lHeap(V, maxDegree);
+    for (auto V : vertices) lHeap.insert(V, fakeDegree[V].size());
+
+    vector<vID_t> degeneracyOrder;
+    degeneracyOrder.reserve(vertices.size());
+
+    for (size_t coreNum = k; coreNum <= maxDegree; ++coreNum)
+    {
+        if (lHeap.layers[coreNum].empty()) continue;
+        this->maxCore = coreNum;
+        // while (!lHeap.layers[coreNum].empty())
+        for (auto i = 0U; i < lHeap.layers[coreNum].size(); ++i)
+        {
+            auto [v, fake] = lHeap.layers[coreNum][i];
+            // lHeap.pop(coreNum);
+            if (fake)
+            {
+                auto newDegree = getTopNeighbors(v, tau, deleted);
+                if (newDegree.size() > coreNum)
+                {
+                    lHeap.insert(v, newDegree.size());
+                    fakeDegree[v] = std::move(newDegree);
+                    continue;
+                }
+            }
+
+            degeneracyOrder.emplace_back(v);
+            topkCoreNumber[v] = coreNum;
+            deleted[v]        = true;
+
+            for (auto [u, _] : getVertexNeighbors(v))
+            {
+                if (deleted[u]) continue;
+                auto oriDegree = std::max(fakeDegree[u].size(), coreNum);
+                fakeDegree[u].erase(v);
+                auto curDegree = std::max(fakeDegree[u].size(), coreNum);
+                if (oriDegree != curDegree)
+                    lHeap.move(u, true, oriDegree, curDegree);
+            }
+        }
+    }
+    return degeneracyOrder;
+}
+
+/*
 vector<vID_t> UncertainGraph::topKCoreDecompose(
 unsigned int k, double tau, vector<vID_t> &vertices)
 {
@@ -562,7 +659,7 @@ unsigned int k, double tau, vector<vID_t> &vertices)
     }
     return degeneracyOrder;
 }
-
+*/
 void UncertainGraph::coloring(
 std::vector<vID_t> const &order, unsigned int coreNum)
 {
@@ -617,10 +714,10 @@ unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, double tau,
 unsigned int lb, std::vector<bool> const &visited)
 {
     EGOtime.start();
-    maxProb.clear();
-    backward.clear();
 
     getVerticesTime.start();
+    maxProb.clear();
+    backward.clear();
     // foreward[v] = 0; //! 防止出现重复的跟0相关的边，v不放入foreward
     backward.push_back(v);
     edges[0].clear();
@@ -648,7 +745,8 @@ unsigned int lb, std::vector<bool> const &visited)
         auto u = backward[u0];
         for (auto [w, p] : g.edges[u])
         {
-            if (auto w0 = foreward[w]; w0 != maximumV + 1 && buff[w0])
+            assert(foreward[w] <= V);
+            if (auto w0 = foreward[w]; buff[w0])
             {
                 edges[u0].emplace_back(w0, p);
             }
@@ -660,8 +758,10 @@ unsigned int lb, std::vector<bool> const &visited)
         }
     }
 
-    for (auto u : backward) foreward[u] = maximumV + 1;
+    for (auto u : backward) foreward[u] = V;
+    copyEdgeTime.stop();
 
+    coPrueTime.start();
     while (changed)
     {
         changed = false;
@@ -678,7 +778,7 @@ unsigned int lb, std::vector<bool> const &visited)
     }
 
     for (auto v : vertices) buff[v] = false;
-    copyEdgeTime.stop();
+    coPrueTime.stop();
 
     UBTime.start();
     maxProb.assign(backward.size(), -std::numeric_limits<double>::max());
@@ -734,7 +834,7 @@ unsigned int lb, std::vector<bool> const &visited)
     }
     otherTime.stop();
 
-    sortTime.start();
+    // sortTime.start();
     // for (auto &edge : edges)
     // {
     //     sort(edge.begin(), edge.end(),
@@ -749,7 +849,7 @@ unsigned int lb, std::vector<bool> const &visited)
     //             || (edges[a.v].size() == edges[b.v].size() && a.v < b.v);
     //     });
     // }
-    sortTime.stop();
+    // sortTime.stop();
 
     EGOtime.stop();
     return upperBound;

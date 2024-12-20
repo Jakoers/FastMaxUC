@@ -7,6 +7,7 @@
 
 #include <ctime>
 
+#include <set>
 #include <unordered_set>
 #include <queue>
 
@@ -203,6 +204,30 @@ public:
         return d;
     }
 
+    std::set<vID_t> getTopNeighbors(
+    vID_t v, double tau, std::vector<bool> const &deleted)
+    {
+        assert(sortFlag == SortBy::sortByProbability);
+        std::set<vID_t> res;
+#ifdef LOGPROB
+        double cur = 0.0;
+#else
+        double cur = 1.0;
+#endif
+        for (auto &e : edges[v])
+        {
+            if (deleted[e.v]) continue;
+#ifdef LOGPROB
+            cur += e.p;
+#else
+            cur *= e.p;
+#endif
+            if (cur < tau) break;
+            res.insert(e.v);
+        }
+        return res;
+    }
+
     /**
      * @brief
      *
@@ -306,19 +331,26 @@ public:
     unsigned int              maxColor;
     std::vector<bool>         buff;
 
-    vID_t const maximumV;
+    // vID_t const maximumV;
 
+/**
+ * @brief Construct a new sub U G object
+ *
+ * @param V 子图中的最大顶点个数
+ * @param maximumV 原图中顶点ID的最大值+1
+ * @param probCoff
+ */
     explicit subUG(vID_t V, vID_t maximumV, std::vector<double> &&probCoff) :
-    V(V), probCoff(probCoff), maximumV(maximumV)
+    V(V), probCoff(probCoff)/*, maximumV(maximumV)*/
     {
-        vertices.reserve(V + 1);
-        edges.resize(V + 1);
-        for (auto &e : edges) e.reserve(V + 1);
-        backward.reserve(V + 1);
-        coreNum.resize(V + 1);
-        colorNum.resize(V + 1);
-        buff.assign(V + 1, false);
-        foreward = std::vector<vID_t>(maximumV + 1, maximumV + 1);
+        vertices.reserve(V);
+        edges.resize(V);
+        for (auto &e : edges) e.reserve(V);
+        backward.reserve(V);
+        coreNum.resize(V);
+        colorNum.resize(V);
+        buff.assign(V + 1, false); // 多留一个位置，由于标记不存在的点
+        foreward = std::vector<vID_t>(maximumV , V); // 如果被映射为V，则该点不存在
     }
 
     unsigned int getSubGraph(vID_t v, UncertainGraph const &g, double tau,
@@ -347,8 +379,7 @@ private:
 extern Timer EGOtime;
 extern Timer getVerticesTime;
 extern Timer copyEdgeTime;
+extern Timer coPrueTime;
 extern Timer UBTime;
 extern Timer otherTime;
-extern Timer sortTime;
-
 } // namespace GraphNameSpace

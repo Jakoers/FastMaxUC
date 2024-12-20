@@ -42,8 +42,7 @@ void printClkLn1(string_view const s, Timer t)
 void printClkProp(string_view const key, Timer s, Timer t)
 {
     cout << key << ":\t" << s << "s" << "\t" << std::fixed
-         << std::setprecision(2) << s.elapsedTime() / t.elapsedTime() * 100
-         << "%"
+         << s.elapsedTime() / t.elapsedTime() * 100 << "%"
          << "\n";
     cout << std::scientific;
 }
@@ -51,7 +50,7 @@ void printClkProp(string_view const key, Timer s, Timer t)
 void printTimeInfo()
 {
     auto fs = osFmtState(cout);
-    cout << std::scientific;
+    cout << std::scientific << std::setprecision(2);
 
     printClkLn1("readGraph", readGraphTimer);
     cout << "\n------";
@@ -70,9 +69,9 @@ void printTimeInfo()
     printClkProp("egotime", EGOtime, brchBndTime);
     printClkProp("\tgetVert", getVerticesTime, EGOtime);
     printClkProp("\tcopyEdge", copyEdgeTime, EGOtime);
+    printClkProp("\tcorePrune", coPrueTime, EGOtime);
     printClkProp("\tcalUpBnd", UBTime, EGOtime);
     printClkProp("\totherinfo", otherTime, EGOtime);
-    printClkProp("\tsortEdge", sortTime, EGOtime);
     printClkProp("CanInit", helperCand, brchBndTime);
     printClkProp("colorUB", helperclUB, brchBndTime);
     printClkProp("branchTime", Helperbrch, brchBndTime);
