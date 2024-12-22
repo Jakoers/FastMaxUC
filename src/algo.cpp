@@ -413,13 +413,15 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             partial.erase(v);
         }
 
-        brchNewAns.start();
         if (auto s = nc.size(); s >= lowerbound)
         {
+            brchNewAns.start();
             lowerbound    = s + 1;
             maximumClique = std::move(nc);
+            brchNewAns.stop();
             if (lowerbound > ub) break;
 
+            brchNewAns.stop();
             // 如果paritial 中有个点被在toCore的过程中被删去
             // 则这个点不需要搜索了
             for (auto v : partial)
@@ -428,8 +430,8 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             std::erase_if(candidate,
             [&g, s](CanSetEle c) { return g.coreNum[c.vertex] < s; });
             sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
+            brchNewAns.stop();
         }
-        brchNewAns.stop();
     }
 
     return maximumClique;
