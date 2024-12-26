@@ -133,9 +133,9 @@ CanSet_t const &candidate, double const tau, subUG &g)
     auto ub1     = 0U;
     auto curProb = colorMaxProb[0];
 #ifdef LOGPROB
-    while (ub1 < n && curProb + g.probCoff[ub1] > tau)
+    while (ub1 < n && curProb + g.probCoff[ub1 + 1] >= tau)
 #else
-    while (ub1 < n && curProb * g.probCoff[ub1] > tau)
+    while (ub1 < n && curProb * g.probCoff[ub1 + 1] >= tau)
 #endif
     {
         ub1++;
