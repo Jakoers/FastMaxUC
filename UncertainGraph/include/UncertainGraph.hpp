@@ -204,11 +204,12 @@ public:
         return d;
     }
 
-    std::set<vID_t> getTopNeighbors(
+    std::pair<unsigned int, double> getTopNeighbors(
     vID_t v, double tau, std::vector<bool> const &deleted)
     {
         assert(sortFlag == SortBy::sortByProbability);
-        std::set<vID_t> res;
+        double lowProb = std::numeric_limits<double>::infinity();
+        auto   d       = 0U;
 #ifdef LOGPROB
         double cur = 0.0;
 #else
@@ -223,9 +224,10 @@ public:
             cur *= e.p;
 #endif
             if (cur < tau) break;
-            res.insert(e.v);
+            lowProb = e.p;
+            d++;
         }
-        return res;
+        return {d, lowProb};
     }
 
     /**

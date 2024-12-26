@@ -547,20 +547,21 @@ struct LayerHeap
 vector<vID_t> UncertainGraph::topKCoreDecompose(
 unsigned int k, double tau, vector<vID_t> &vertices)
 {
-    vector<set<vID_t>> fakeDegree(V);
-    vector<bool>       deleted(V, true);
+    vector<unsigned int> fakeDegree(V);
+    vector<double>       fakeProb(V);
+    vector<bool>         deleted(V, true);
     topkCoreNumber = vector<unsigned int>(V);
 
-    size_t maxDegree = 0;
+    auto maxDegree = 0U;
     for (auto v : vertices) deleted[v] = false;
     for (auto v : vertices)
     {
-        fakeDegree[v] = std::move(getTopNeighbors(v, tau, deleted));
-        maxDegree     = std::max(maxDegree, fakeDegree[v].size());
+        std::tie(fakeDegree[v], fakeProb[v]) = getTopNeighbors(v, tau, deleted);
+        maxDegree = std::max(maxDegree, fakeDegree[v]);
     }
 
     LayerHeap lHeap(V, maxDegree);
-    for (auto V : vertices) lHeap.insert(V, fakeDegree[V].size());
+    for (auto v : vertices) lHeap.insert(v, fakeDegree[v]);
 
     vector<vID_t> degeneracyOrder;
     degeneracyOrder.reserve(vertices.size());
@@ -576,11 +577,12 @@ unsigned int k, double tau, vector<vID_t> &vertices)
             // lHeap.pop(coreNum);
             if (fake)
             {
-                auto newDegree = getTopNeighbors(v, tau, deleted);
-                if (newDegree.size() > coreNum)
+                auto [fd, fp] = getTopNeighbors(v, tau, deleted);
+                if (fd > coreNum)
                 {
-                    lHeap.insert(v, newDegree.size());
-                    fakeDegree[v] = std::move(newDegree);
+                    lHeap.insert(v, fd);
+                    fakeDegree[v] = fd;
+                    fakeProb[v]   = fp;
                     continue;
                 }
             }
@@ -589,14 +591,14 @@ unsigned int k, double tau, vector<vID_t> &vertices)
             topkCoreNumber[v] = coreNum;
             deleted[v]        = true;
 
-            for (auto [u, _] : getVertexNeighbors(v))
+            for (auto [u, p] : getVertexNeighbors(v))
             {
                 if (deleted[u]) continue;
-                auto oriDegree = std::max(fakeDegree[u].size(), coreNum);
-                fakeDegree[u].erase(v);
-                auto curDegree = std::max(fakeDegree[u].size(), coreNum);
-                if (oriDegree != curDegree)
-                    lHeap.move(u, true, oriDegree, curDegree);
+                if (fakeDegree[u] > coreNum && p >= fakeProb[u])
+                {
+                    lHeap.move(u, true, fakeDegree[u], fakeDegree[u] - 1);
+                    fakeDegree[u]--;
+                }
             }
         }
     }
