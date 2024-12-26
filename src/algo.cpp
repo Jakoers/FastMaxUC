@@ -148,6 +148,40 @@ CanSet_t const &candidate, double const tau, subUG &g)
     return ub1;
 }
 
+bool colorUpperBound(
+CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
+{
+    auto n = g.maxColor + 1;
+#ifdef LOGPROB
+    vector<double> colorMaxProb(n, -std::numeric_limits<double>::infinity());
+#else
+    vector<double> colorMaxProb(n, 0.0);
+#endif
+    for (auto [u, p] : candidate)
+    {
+        auto c          = g.colorNum[u];
+        colorMaxProb[c] = std::max(colorMaxProb[c], p);
+    }
+    std::nth_element(colorMaxProb.begin(), colorMaxProb.begin() + expected,
+    colorMaxProb.end(), [](double a, double b) { return a > b; });
+    if (colorMaxProb[expected - 1] < tau) return false;
+
+    auto curProb = colorMaxProb[0];
+    for (auto i = 1U; i < expected; i++)
+    {
+#ifdef LOGPROB
+        curProb += colorMaxProb[i];
+#else
+        curProb *= colorMaxProb[i];
+#endif
+    }
+#ifdef LOGPROB
+    return curProb + g.probCoff[expected] >= tau;
+#else
+    return curProb * g.probCoff[expected] >= tau;
+#endif
+}
+
 static verticeSet_t genHeurDgre(UG &g, double tau)
 {
     auto const heurDgrTimes = std::min(10, static_cast<int>(g.vertices.size()));
@@ -374,6 +408,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     brchOrder.stop();
 
     // while (!candidate.empty() && sizeUpperBound >= lowerbound)
+    int newPariSize = partial.size() + 1;
     while (order.size() >= sizeLowerBound)
     {
         brchUpdate.start();
@@ -404,10 +439,10 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
         else
         {
             brchBound.start();
-            // 只对大clique效果好，大部分时间都是在处理小clique
-            auto cub = colorUpperBound(newCand, tau, g);
+            auto hasEnoughColor = colorUpperBound(newCand, tau, g,
+            std::max(1, static_cast<int>(lowerbound) - newPariSize));
             brchBound.stop();
-            if (cub + partial.size() + 1 < lowerbound) continue;
+            if (!hasEnoughColor) continue;
             partial.insert(v);
             nc = branch(partial, newProb, newCand, lowerbound, tau, g, ub);
             partial.erase(v);
@@ -421,7 +456,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             brchNewAns.stop();
             if (lowerbound > ub) break;
 
-            brchNewAns.stop();
+            brchNewAns.start();
             // 如果paritial 中有个点被在toCore的过程中被删去
             // 则这个点不需要搜索了
             for (auto v : partial)
