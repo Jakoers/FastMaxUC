@@ -335,15 +335,15 @@ public:
 
     // vID_t const maximumV;
 
-/**
- * @brief Construct a new sub U G object
- *
- * @param V 子图中的最大顶点个数
- * @param maximumV 原图中顶点ID的最大值+1
- * @param probCoff
- */
+    /**
+     * @brief Construct a new sub U G object
+     *
+     * @param V 子图中的最大顶点个数
+     * @param maximumV 原图中顶点ID的最大值+1
+     * @param probCoff
+     */
     explicit subUG(vID_t V, vID_t maximumV, std::vector<double> &&probCoff) :
-    V(V), probCoff(probCoff)/*, maximumV(maximumV)*/
+    V(V), probCoff(probCoff) /*, maximumV(maximumV)*/
     {
         vertices.reserve(V);
         edges.resize(V);
@@ -352,7 +352,8 @@ public:
         coreNum.resize(V);
         colorNum.resize(V);
         buff.assign(V + 1, false); // 多留一个位置，由于标记不存在的点
-        foreward = std::vector<vID_t>(maximumV , V); // 如果被映射为V，则该点不存在
+        foreward
+        = std::vector<vID_t>(maximumV, V); // 如果被映射为V，则该点不存在
     }
 
     unsigned int getSubGraph(vID_t v, UncertainGraph const &g, double tau,
