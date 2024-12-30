@@ -29,6 +29,10 @@ target_link_libraries(algo UncertainGraph)
 
 add_executable(MaximumKTauClique ${SOURCR_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo)
+
+add_executable(CheckAns ${SOURCR_DIR}/checkAns.cpp)
+target_link_libraries(CheckAns UncertainGraph)
+
 # add_sanitizers(MaximumKTauClique)
 
 # add_executable(branch ${SOURCR_DIR}/branch.cpp)
