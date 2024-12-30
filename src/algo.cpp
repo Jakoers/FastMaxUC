@@ -73,9 +73,11 @@ double target, size_t remain, subUG const &g)
 {
     newCan.clear();
 
-    auto et     = g.edges[v].begin();
-    auto etend  = g.edges[v].end();
-    target     -= g.probCoff[remain - 1];
+    auto et    = g.edges[v].begin();
+    auto etend = g.edges[v].end();
+    assert(remain < g.probCoff.size());
+    target -= g.probCoff[remain - 1];
+
     for (auto ct = can.begin(); ct != can.end() && et != etend;)
     {
         if (et->v < ct->vertex) et++;
@@ -462,9 +464,14 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             for (auto v : partial)
                 if (g.coreNum[v] < s) break;
 
-            std::erase_if(candidate,
-            [&g, s](CanSetEle c) { return g.coreNum[c.vertex] < s; });
-            sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
+            std::erase_if(order, [&g, &candidate, s](auto v)
+            { return g.coreNum[candidate[v].vertex] < s; });
+            for (auto &[v, p] : candidate)
+            {
+                if (g.coreNum[v] < s)
+                    candidate[v].prob
+                    = -std::numeric_limits<double>::infinity();
+            }
             brchNewAns.stop();
         }
     }
