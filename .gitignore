@@ -7,6 +7,5 @@ build/
 **/result/
 garbage/
 others_data/
-**txt
 externals/
 *.bash

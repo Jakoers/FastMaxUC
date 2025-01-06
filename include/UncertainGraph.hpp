@@ -262,7 +262,8 @@ public:
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph need
-     * to be sorted in descending order of probability.
+     * to be sorted in descending order of probability, and topkTauDegree must
+     * be computed first.
      *
      * @param k
      * @param tau
