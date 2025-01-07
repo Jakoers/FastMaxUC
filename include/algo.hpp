@@ -26,7 +26,7 @@ using CanSet_t     = std::vector<CanSetEle>;
 using verticeSet_t = std::unordered_set<vID_t>;
 
 std::vector<vID_t> searchMaximumKTauClique(
-UncertainGraph &g, unsigned int lowerbound, double tau, algoType algotype);
+UncertainGraph &g, double tau, algoType algotype);
 
 extern Timer PreProTime;
 extern Timer calDgreeTime;

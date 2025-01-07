@@ -11,8 +11,8 @@
 using namespace GraphNameSpace;
 
 using std::queue;
-using std::vector;
 using std::unordered_map;
+using std::vector;
 
 using std::sort;
 
@@ -23,24 +23,23 @@ struct commonNeighbor
     double       prob;
 };
 
-unsigned int inline topTauProduct(const vector<commonNeighbor> &cmnnbr,
-                                  double p, double tau)
+unsigned int inline topTauProduct(
+vector<commonNeighbor> const &cmnnbr, double p, double tau)
 {
     unsigned int count = 0;
     for (auto [_1, _2, prob] : cmnnbr)
     {
         p *= prob;
-        if (p < tau)
-            break;
+        if (p < tau) break;
         count++;
     }
     return count;
 }
 
-void UncertainGraph::CTCP(const unsigned int k, const double tau)
+void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
 {
-    const unsigned int coreBound  = k - 1;
-    const unsigned int trussBound = k - 2;
+    unsigned int const coreBound  = cliqueBound - 1;
+    unsigned int const trussBound = cliqueBound - 2;
 
     vector<unsigned int> curDegree(V, 0);
 
@@ -65,15 +64,14 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         positionIndex[v].reserve(edges[v].size());
         cmnnbru[v].resize(edges[v].size());
         sort(edges[v].begin(), edges[v].end(),
-             [](auto a, auto b) { return a.v < b.v; });
+        [](auto a, auto b) { return a.v < b.v; });
     }
 
     for (auto v : vertices)
     {
         for (auto [u, _] : edges[v])
         {
-            if (u < v)
-                continue;
+            if (u < v) continue;
             positionIndex[v].emplace_back(curDegree[u]++);
             positionIndex[u].emplace_back(curDegree[v]++);
         }
@@ -139,21 +137,19 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
     for (auto v : vertices)
     {
         // vector<int> neighborCache(V, -1);
-        unordered_map<vID_t,unsigned int> neighborCache;
-        auto        maxNeighbor = edges[v].back().v;
+        unordered_map<vID_t, unsigned int> neighborCache;
+        auto                               maxNeighbor = edges[v].back().v;
 
         for (unsigned int i = 0; i < edges[v].size(); ++i)
         {
             auto [u, p] = edges[v][i];
-            if (p > 0)
-                neighborCache[u] = i;
+            if (p > 0) neighborCache[u] = i;
         }
 
         for (unsigned int i = 0; i < edges[v].size(); ++i)
         {
             auto [u, p] = edges[v][i];
-            if (u < v)
-                continue;
+            if (u < v) continue;
 
             if (curDegree[v] < coreBound || curDegree[u] < coreBound)
             {
@@ -169,12 +165,11 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
             for (unsigned int j = 0; j < edges[u].size(); ++j)
             {
                 auto [w, q] = edges[u][j];
-                if (w > maxNeighbor)
-                    break;
+                if (w > maxNeighbor) break;
 
                 // 只要有一条边被删除，那么所有相关的边都会重新计算
                 // if (neighborCache[w] == -1 || q == 0.0)
-                if(neighborCache.find(w) == neighborCache.end() || q == 0.0)
+                if (neighborCache.find(w) == neighborCache.end() || q == 0.0)
                     continue;
 
                 if (auto prob = edges[v][neighborCache[w]].p * q; prob >= tau)
@@ -191,7 +186,7 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
             else
             {
                 sort(cmnnbr.begin(), cmnnbr.end(),
-                     [](auto &a, auto &b) { return a.prob > b.prob; });
+                [](auto &a, auto &b) { return a.prob > b.prob; });
                 if (topTauProduct(cmnnbr, p, tau) < trussBound)
                 {
                     qe.emplace(v, i);
@@ -207,19 +202,17 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         }
 
         // auto checkDegreeBegin = clock();
-        if (curDegree[v] >= coreBound)
-            newVertices.emplace_back(v);
+        if (curDegree[v] >= coreBound) newVertices.emplace_back(v);
         else
         {
-            for (auto [_,index] : neighborCache)
+            for (auto [_, index] : neighborCache)
             {
                 // if (index != -1)
                 {
                     // 确保qe中是序号小的点指向序号大的点
                     if (auto u = edges[v][index].v; u < v)
                         qe.emplace(u, positionIndex[v][index]);
-                    else
-                        qe.emplace(v, index);
+                    else qe.emplace(v, index);
                     signEdge(v, index);
                 }
             }
@@ -249,19 +242,17 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
                 if (edges[x][xCnIndex].p > 0)
                 {
                     if (edges[x][xCnIndex].v < x)
-                        checkEdge(edges[x][xCnIndex].v,
-                                  positionIndex[x][xCnIndex]);
-                    else
-                        checkEdge(x, xCnIndex);
+                        checkEdge(
+                        edges[x][xCnIndex].v, positionIndex[x][xCnIndex]);
+                    else checkEdge(x, xCnIndex);
                 }
 
                 if (edges[y][yCnIndex].p > 0)
                 {
                     if (edges[y][yCnIndex].v < y)
-                        checkEdge(edges[y][yCnIndex].v,
-                                  positionIndex[y][yCnIndex]);
-                    else
-                        checkEdge(y, yCnIndex);
+                        checkEdge(
+                        edges[y][yCnIndex].v, positionIndex[y][yCnIndex]);
+                    else checkEdge(y, yCnIndex);
                 }
             }
 
@@ -274,21 +265,17 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         vector<vID_t> tempVertices;
         for (auto v : newVertices)
         {
-            if (curDegree[v] >= coreBound)
-                tempVertices.push_back(v);
+            if (curDegree[v] >= coreBound) tempVertices.push_back(v);
             else
             {
                 auto vedgeSize = edges[v].size();
                 for (unsigned int i = 0; i < vedgeSize; ++i)
                 {
                     auto [u, p] = edges[v][i];
-                    if (p == 0)
-                        continue;
+                    if (p == 0) continue;
                     signEdge(v, i);
-                    if (u < v)
-                        qe.emplace(u, positionIndex[v][i]);
-                    else
-                        qe.emplace(v, i);
+                    if (u < v) qe.emplace(u, positionIndex[v][i]);
+                    else qe.emplace(v, i);
                 }
             }
         }
@@ -297,10 +284,12 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         // coreTime += (clock() - coreBegin);
     }
 
-    // std::cout << "stageII time: " << (clock() - stageII) * 1.0 / CLOCKS_PER_SEC
+    // std::cout << "stageII time: " << (clock() - stageII) * 1.0 /
+    // CLOCKS_PER_SEC
     //           << "s\n";
-    // std::cout << "truss time: " << (trussTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
-    // std::cout << "core time: " << (coreTime) * 1.0 / CLOCKS_PER_SEC << "s\n";
+    // std::cout << "truss time: " << (trussTime) * 1.0 / CLOCKS_PER_SEC <<
+    // "s\n"; std::cout << "core time: " << (coreTime) * 1.0 / CLOCKS_PER_SEC <<
+    // "s\n";
 
     // auto stageIII  = clock();
     this->vertices = std::move(newVertices);
@@ -309,8 +298,7 @@ void UncertainGraph::CTCP(const unsigned int k, const double tau)
         unsigned int d = 0;
         for (auto &e : edges[v])
         {
-            if (e.p > 0)
-                edges[v][d++] = std::move(e);
+            if (e.p > 0) edges[v][d++] = std::move(e);
         }
         edges[v].resize(d);
         // sort(edges[v].begin(), edges[v].end());

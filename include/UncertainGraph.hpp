@@ -1,14 +1,11 @@
 #pragma once
+#include "config.h"
 
 #include <string_view>
 #include <vector>
 #include <numeric>
 #include <algorithm>
 
-#include <ctime>
-
-#include <set>
-#include <unordered_set>
 #include <queue>
 
 #include "utils.hpp"
@@ -56,36 +53,29 @@ class UncertainGraph
 public:
     enum class SortBy
     {
-        sortByProbability,
-        sortByVertexID
+        Probability,
+        VertexID
     };
 
-    vID_t        V;
-    unsigned int maxDegree;
+    vID_t  V;
+    SortBy sortFlag;
 
+    std::vector<vID_t>                vertices;
     std::vector<std::vector<edgeEle>> edges;
 
-    int                answerSize;
-    SortBy             sortFlag;
-    std::vector<vID_t> vertices;
-
-    std::vector<unsigned int> topkTauDegree;
-    std::vector<unsigned int> topkCoreNumber;
+    std::vector<unsigned int> topTauDegree;
+    std::vector<unsigned int> topCoreNumber;
     unsigned int              degeneracy;
     std::vector<unsigned int> color;
-    unsigned int              maxCore;
+    unsigned int              maxCoreNumber;
     unsigned int              maxColor;
 
-    std::vector<unsigned int> coreColor;
-
-    UncertainGraph(vID_t _V, unsigned int _maxDegree,
-    std::vector<std::vector<edgeEle>> &&_edges, int answerSize) :
-    V(_V), maxDegree(_maxDegree), edges(_edges), answerSize(answerSize),
-    sortFlag(SortBy::sortByProbability)
+    UncertainGraph(vID_t _V, std::vector<std::vector<edgeEle>> &&_edges) :
+    V(_V), edges(_edges), sortFlag(SortBy::Probability)
     {
         vertices.resize(V - 1);
         std::iota(vertices.begin(), vertices.end(), 1U);
-        topkCoreNumber.resize(0);
+        topCoreNumber.resize(0);
     }
 
     auto getVertexDegree(vID_t v) const { return edges[v].size(); }
@@ -100,7 +90,7 @@ public:
         return;
     }
 
-    void inducedByVertice(std::vector<vID_t> &&verticesRemain)
+    void induceByVertice(std::vector<vID_t> &&verticesRemain)
     {
         std::vector<bool> remain(V, false);
         for (auto v : verticesRemain) remain[v] = true;
@@ -163,7 +153,7 @@ public:
 
     /**
      * @brief Get vertex u and v's common neighbors. sortFlag should be
-     * sortByVertexID.
+     * VertexID.
      *
      * @param u
      * @param v
@@ -180,7 +170,7 @@ public:
      * @param deleted
      * @return std::size_t
      */
-    unsigned int topTauDegree(
+    unsigned int getTopTauDegree(
     vID_t const v, double const tau, std::vector<bool> const &deleted) const
     {
         auto d = 0U;
@@ -207,7 +197,7 @@ public:
     std::pair<unsigned int, double> getTopNeighbors(
     vID_t v, double tau, std::vector<bool> const &deleted)
     {
-        assert(sortFlag == SortBy::sortByProbability);
+        assert(sortFlag == SortBy::Probability);
         double lowProb = std::numeric_limits<double>::infinity();
         auto   d       = 0U;
 #ifdef LOGPROB
@@ -262,18 +252,18 @@ public:
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph need
-     * to be sorted in descending order of probability, and topkTauDegree must
+     * to be sorted in descending order of probability, and topTauDegree must
      * be computed first.
      *
      * @param k
      * @param tau
      * @return std::vector<int>
      */
-    void topKTauCore(std::size_t k, double tau);
+    void toTopKTauCore(std::size_t k, double tau);
 
-    void topKTauCore_fast(std::size_t k);
+    void toTopKTauCore_fast(std::size_t k);
 
-    void topKtauTruss(std::size_t k, double tau);
+    void toTopKtauTruss(std::size_t k, double tau);
 
     /**
      * @brief
@@ -286,7 +276,7 @@ public:
     std::vector<vID_t> topKCoreDecompose(
     unsigned int k, double tau, std::vector<vID_t> &vertices);
 
-    void coloring(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
+    void colorize(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
     //! warning: This function do not define correctly!
     void toDAG(std::vector<int> const &order);
@@ -295,7 +285,7 @@ public:
 
     // auto vertexUpperBound(vID_t v)
     // {
-    //     return std::min(this->topkCoreNumber[v] + 1, this->color[v]);
+    //     return std::min(this->topCoreNumber[v] + 1, this->color[v]);
     // }
 
     unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
@@ -311,7 +301,7 @@ public:
     {
         this->V = V;
         this->edges.resize(V);
-        this->topkCoreNumber.resize(V);
+        this->topCoreNumber.resize(V);
         this->color.resize(V);
     }
 };
@@ -360,7 +350,7 @@ public:
     unsigned int getSubGraph(vID_t v, UncertainGraph const &g, double tau,
     unsigned int lb, std::vector<bool> const &visited);
 
-    void topKTauCore_fast(std::size_t k)
+    void toTopKTauCore_fast(std::size_t k)
     {
         std::vector<bool> deleted(V, true);
         std::erase_if(vertices, [&](vID_t v) { return coreNum[v] < k; });

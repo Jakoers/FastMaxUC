@@ -50,7 +50,31 @@ void test_readGraph(UncertainGraph const &g)
     }
 }
 
-void test_saveAsBin(UncertainGraph const &) {}
+void test_saveAsBin(UncertainGraph const &g)
+{
+    saveToFile(g, "test.bin");
+    auto const g2 = readFromFile("test.bin");
+
+    vector<vID_t> vertices_answer = {1, 2, 3, 4, 5, 6, 7, 8};
+    vector<vector<std::pair<vID_t, double>>> edges_answer = {
+      {{2, 0.9}, {3, 0.9}, {7, 0.9}, {8, 0.9}},
+      {{1, 0.9}, {3, 0.9}, {8, 0.9}},
+      {{1, 0.9}, {2, 0.9}, {4, 0.9}, {8, 0.9}},
+      {{6, 1.0}, {7, 1.0}, {3, 0.9}, {5, 0.9}, {8, 0.9}},
+      {{7, 1.0}, {8, 1.0}, {4, 0.9}, {6, 0.9}},
+      {{4, 1.0}, {8, 1.0}, {5, 0.9}, {7, 0.9}},
+      {{4, 1.0}, {5, 1.0}, {1, 0.9}, {6, 0.9}, {8, 0.9}},
+      {{5, 1.0}, {6, 1.0}, {1, 0.9}, {2, 0.9}, {3, 0.9}, {4, 0.9}, {7, 0.9}}
+    };
+
+    test_assert_true(g2.vertices == vertices_answer);
+
+    for (auto v : vertices_answer)
+    {
+        test_assert_true(
+        g2.getVertexNeighbors(v) == toEdgeList(edges_answer[v - 1]));
+    }
+}
 
 void test_induceByVertices(UncertainGraph &g)
 {
@@ -68,7 +92,7 @@ void test_induceByVertices(UncertainGraph &g)
       {}
     };
 
-    g.inducedByVertice(std::move(temp));
+    g.induceByVertice(std::move(temp));
     for (auto v : vertices_answer)
     {
         test_assert_true(
@@ -87,9 +111,9 @@ void test_topTauDegree(UncertainGraph const &g)
     for (auto v : g.vertices)
 #ifdef LOGPROB
         test_assert(
-        g.topTauDegree(v, std::log(tau), deleted), degrees_answer[v - 1]);
+        g.getTopTauDegree(v, std::log(tau), deleted), degrees_answer[v - 1]);
 #else
-        test_assert(g.topTauDegree(v, tau, deleted), degrees_answer[v - 1]);
+        test_assert(g.getTopTauDegree(v, tau, deleted), degrees_answer[v - 1]);
 #endif
 }
 
@@ -110,17 +134,17 @@ void test_topKTauCore(UncertainGraph &g)
     auto const k   = 3;
     auto const tau = 0.8;
 
-    g.topkTauDegree.resize(g.V);
+    g.topTauDegree.resize(g.V);
     vector<bool> deleted(g.V, false);
 
 #ifdef LOGPROB
     for (auto v : g.vertices)
-        g.topkTauDegree[v] = g.topTauDegree(v, std::log(tau), deleted);
-    g.topKTauCore(k, std::log(tau));
+        g.topTauDegree[v] = g.getTopTauDegree(v, std::log(tau), deleted);
+    g.toTopKTauCore(k, std::log(tau));
 #else
     for (auto v : g.vertices)
-        g.topkTauDegree[v] = g.topTauDegree(v, tau, deleted);
-    g.topKTauCore(k, tau);
+        g.topTauDegree[v] = g.getTopTauDegree(v, tau, deleted);
+    g.toTopKTauCore(k, tau);
 #endif
 
     for (auto v : vertices_answer)
@@ -139,15 +163,15 @@ void test_coreDecompose(UncertainGraph &g)
     auto dengenOrder = g.topKCoreDecompose(1, tau, g.vertices);
 #endif
 
-    const decltype(g.topkCoreNumber) coreNumber_answer
+    const decltype(g.topCoreNumber) coreNumber_answer
     = {2, 2, 2, 4, 4, 4, 4, 4};
 
     for (auto v : g.vertices)
-        test_assert_true(g.topkCoreNumber[v] == coreNumber_answer[v - 1]);
+        test_assert_true(g.topCoreNumber[v] == coreNumber_answer[v - 1]);
 
     for (auto i = 1U; i < dengenOrder.size(); i++)
-        test_assert_true(g.topkCoreNumber[dengenOrder[i]]
-                         >= g.topkCoreNumber[dengenOrder[i - 1]]);
+        test_assert_true(g.topCoreNumber[dengenOrder[i]]
+                         >= g.topCoreNumber[dengenOrder[i - 1]]);
 }
 
 void test_CTCP(UncertainGraph &g) {}

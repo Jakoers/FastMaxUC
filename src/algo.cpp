@@ -1,3 +1,4 @@
+#include "config.h"
 #include "algo.hpp"
 
 // #include <algorithm>
@@ -56,7 +57,7 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
         auto it = g.isNeighbor(v, u);
         if (it != g.edges[v].end())
         {
-#ifdef LOGPROB
+#if LOGPROB
             if (auto prob = it->p + p; prob >= target)
 #else
             if (auto prob = it->p * p; prob >= target)
@@ -84,9 +85,9 @@ double target, size_t remain, subUG const &g)
         else if (et->v > ct->vertex) ct++;
         else
         {
-#ifdef LOGPROB
+#if LOGPROB
             if (auto prob = et->p + ct->prob;
-            prob + g.maxProb[et->v] * (remain - 1) >= target)
+                prob + g.maxProb[et->v] * (remain - 1) >= target)
 #else
             if (auto prob = et->p * ct->prob; prob >= target)
 #endif
@@ -102,7 +103,7 @@ static inline void CandCorePrun(
 CanSet_t &can, UG const &g, unsigned int const coreNum)
 {
     std::erase_if(
-    can, [&](CanSetEle c) { return g.topkCoreNumber[c.vertex] < coreNum; });
+    can, [&](CanSetEle c) { return g.topCoreNumber[c.vertex] < coreNum; });
     return;
 }
 
@@ -119,7 +120,7 @@ CanSet_t const &candidate, double const tau, subUG &g)
 {
     // TODO: 记录颜色间的最大概率
     auto n = g.maxColor + 1;
-#ifdef LOGPROB
+#if LOGPROB
     vector<double> colorMaxProb(n, -std::numeric_limits<double>::infinity());
 #else
     vector<double> colorMaxProb(n, 0.0);
@@ -134,14 +135,14 @@ CanSet_t const &candidate, double const tau, subUG &g)
     [](double a, double b) { return a > b; });
     auto ub1     = 0U;
     auto curProb = colorMaxProb[0];
-#ifdef LOGPROB
+#if LOGPROB
     while (ub1 < n && curProb + g.probCoff[ub1 + 1] >= tau)
 #else
     while (ub1 < n && curProb * g.probCoff[ub1 + 1] >= tau)
 #endif
     {
         ub1++;
-#ifdef LOGPROB
+#if LOGPROB
         curProb += colorMaxProb[ub1];
 #else
         curProb *= colorMaxProb[ub1];
@@ -154,7 +155,7 @@ bool colorUpperBound(
 CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
 {
     auto n = g.maxColor + 1;
-#ifdef LOGPROB
+#if LOGPROB
     vector<double> colorMaxProb(n, -std::numeric_limits<double>::infinity());
 #else
     vector<double> colorMaxProb(n, 0.0);
@@ -171,13 +172,13 @@ CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
     auto curProb = colorMaxProb[0];
     for (auto i = 1U; i < expected; i++)
     {
-#ifdef LOGPROB
+#if LOGPROB
         curProb += colorMaxProb[i];
 #else
         curProb *= colorMaxProb[i];
 #endif
     }
-#ifdef LOGPROB
+#if LOGPROB
     return curProb + g.probCoff[expected] >= tau;
 #else
     return curProb * g.probCoff[expected] >= tau;
@@ -190,7 +191,7 @@ static verticeSet_t genHeurDgre(UG &g, double tau)
 
     auto vcp = g.vertices;
     std::nth_element(vcp.begin(), vcp.begin() + heurDgrTimes, vcp.end(),
-    [&g](auto a, auto b) { return g.topkTauDegree[a] > g.topkTauDegree[b]; });
+    [&g](auto a, auto b) { return g.topTauDegree[a] > g.topTauDegree[b]; });
 
     CanSet_t     newCandidate;
     verticeSet_t heuristicSoltion;
@@ -203,7 +204,7 @@ static verticeSet_t genHeurDgre(UG &g, double tau)
         for (auto &e : g.getVertexNeighbors(v))
             newCandidate.emplace_back(e.v, e.p);
         cur.emplace(v);
-#ifdef LOGPROB
+#if LOGPROB
         curProb = 0.0;
 #else
         curProb = 1.0;
@@ -214,7 +215,7 @@ static verticeSet_t genHeurDgre(UG &g, double tau)
             [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
             auto [u, p] = newCandidate.back();
             cur.emplace(u);
-#ifdef LOGPROB
+#if LOGPROB
             curProb      += p;
             newCandidate  = updateCandidate(newCandidate, u, tau - curProb, g);
 #else
@@ -245,7 +246,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
         candidate.pop_back();
 
         auto newCandidate = updateCandidate(candidate, start, tau, g);
-#ifdef LOGPROB
+#if LOGPROB
         auto curProb = 0.0;
 #else
         auto curProb = 1.0;
@@ -257,7 +258,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
             auto [v, p] = newCandidate.back();
             newCandidate.pop_back();
             cur.emplace(v);
-#ifdef LOGPROB
+#if LOGPROB
             curProb      += p;
             newCandidate  = updateCandidate(newCandidate, v, tau - curProb, g);
 #else
@@ -272,7 +273,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
             if (auto s = heuristicSoltion.size(); s >= lb)
             {
                 lb = s + 1;
-                g.topKTauCore_fast(s);
+                g.toTopKTauCore_fast(s);
                 CandCorePrun(candidate, g, s);
                 curHTimes = 0;
             }
@@ -299,7 +300,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
         // candidate.erase(candidate.begin());
 
         auto newCandidate = updateCandidate(candidate, start, tau, g);
-#ifdef LOGPROB
+#if LOGPROB
         auto curProb = 0.0;
 #else
         auto curProb = 1.0;
@@ -316,7 +317,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
             auto [v, p] = newCandidate.back();
             cur.emplace(v);
             newCandidate.pop_back();
-#ifdef LOGPROB
+#if LOGPROB
             curProb      += p;
             newCandidate  = updateCandidate(newCandidate, v, tau - curProb, g);
 #else
@@ -331,7 +332,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
             if (auto s = heuristicSoltion.size(); s >= lowerbound)
             {
                 lowerbound = s + 1;
-                g.topKTauCore_fast(s);
+                g.toTopKTauCore_fast(s);
                 CandCorePrun(candidate, g, s);
                 curHTimes = 0;
             }
@@ -346,7 +347,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
     gambleCand.pop_back();
 
     gambleCand = updateCandidate(gambleCand, start, tau, g);
-#ifdef LOGPROB
+#if LOGPROB
     auto curProb = 0.0;
 #else
     auto curProb = 1.0;
@@ -362,7 +363,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
         auto [v, p] = gambleCand.back();
         cur.insert(v);
         gambleCand.pop_back();
-#ifdef LOGPROB
+#if LOGPROB
         curProb    += p;
         gambleCand  = updateCandidate(gambleCand, v, tau - curProb, g);
 #else
@@ -377,7 +378,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
         if (auto s = heuristicSoltion.size(); s >= lowerbound)
         {
             lowerbound = s + 1;
-            g.topKTauCore_fast(s);
+            g.toTopKTauCore_fast(s);
             CandCorePrun(candidate, g, s);
         }
     }
@@ -419,7 +420,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
         order.pop_back();
 
         verticeSet_t nc;
-#ifdef LOGPROB
+#if LOGPROB
         auto newProb = curProb + p;
         updateCandidate_linary(candidate, newCand, v, tau - newProb,
         std::max(static_cast<size_t>(1u), lowerbound - partial.size() - 1), g);
@@ -435,7 +436,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
             brchNewAns.start();
             nc = partial;
             nc.insert(v);
-            g.topKTauCore_fast(nc.size());
+            g.toTopKTauCore_fast(nc.size());
             brchNewAns.stop();
         }
         else
@@ -492,8 +493,8 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     // verticeSet_t maximumClique;
 
     helperInit.start();
-    vector<double> probCoff(g.maxCore + 2);
-#ifdef LOGPROB
+    vector<double> probCoff(g.maxCoreNumber + 2);
+#if LOGPROB
     probCoff[0] = 0.0;
     probCoff[1] = 0.0;
 #else
@@ -509,14 +510,14 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     auto periphery = maxClique;
     periphery.erase(std::min_element(periphery.begin(), periphery.end(),
     [&g](vID_t a, vID_t b) { return g.edges[a].size() < g.edges[b].size(); }));
-    /*{ return g.topkCoreNumber[a] < g.topkCoreNumber[b]; }));*/
+    /*{ return g.topCoreNumber[a] < g.topCoreNumber[b]; }));*/
 
     vector<vID_t> order;
     std::copy_if(g.vertices.begin(), g.vertices.end(),
     std::back_inserter(order),
     [&periphery](vID_t v) { return !periphery.contains(v); });
     // std::sort(order.begin(), order.end(), [&g](vID_t a, vID_t b)
-    // { return g.topkCoreNumber[a] < g.topkCoreNumber[b]; });
+    // { return g.topCoreNumber[a] < g.topCoreNumber[b]; });
     vector<bool> visited(g.V, false);
     vector<bool> buff(g.V, false);
     verticeSet_t partial;
@@ -541,7 +542,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         if (cub + 1 < lb) continue;
         Helperbrch.start();
         partial.insert(0);
-#ifdef LOGPROB
+#if LOGPROB
         auto &&ans = branch(partial, 0.0, newCan, lb, tau, subg, ub);
 #else
         auto ans = branch(partial, 1.0, newCan, lb, tau, subg, ub);
@@ -560,9 +561,9 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
             }
             maxClique.clear();
             for (auto v : ans) maxClique.insert(subg.backward[v]);
-            g.topKTauCore_fast(s);
+            g.toTopKTauCore_fast(s);
             std::erase_if(order, [&g, &maxClique, s](vID_t v)
-            { return (g.topkCoreNumber[v] < s) || maxClique.contains(v); });
+            { return (g.topCoreNumber[v] < s) || maxClique.contains(v); });
             sort(order.begin(), order.end());
             fastCoreTime.stop();
         }
@@ -572,17 +573,16 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     return;
 }
 
-vector<vID_t> searchMaximumKTauClique(
-UG &g, unsigned int lowerbound, double tau, algoType algotype)
+vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
 {
     PreProTime.start();
     calDgreeTime.start();
 
-    g.topkTauDegree.resize(g.V);
+    g.topTauDegree.resize(g.V);
     for (auto v : g.vertices)
     {
         auto d = 0U;
-#ifdef LOGPROB
+#if LOGPROB
         auto q = 0.0;
 #else
         auto q = 1.0;
@@ -593,7 +593,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
         for (; i != s; ++i)
         {
             auto p = n[i].p;
-#ifdef LOGPROB
+#if LOGPROB
             q += p;
 #else
             q *= p;
@@ -601,7 +601,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
             if (q < tau) break;
             ++d;
         }
-        g.topkTauDegree[v] = d;
+        g.topTauDegree[v] = d;
         for (; (i != s) && (n[i].p > tau); ++i) {}
         n.resize(i);
     }
@@ -611,13 +611,13 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     verticeSet_t maximumKTauClique;
 
     heurDgrTime.start();
-    maximumKTauClique = genHeurDgre(g, tau);
-    HeurSize          = maximumKTauClique.size();
-    lowerbound        = maximumKTauClique.size() + 1;
+    maximumKTauClique       = genHeurDgre(g, tau);
+    HeurSize                = maximumKTauClique.size();
+    unsigned int lowerbound = maximumKTauClique.size() + 1;
     heurDgrTime.stop();
 
     decompTime.start();
-    g.topKTauCore(lowerbound - 1, tau);
+    g.toTopKTauCore(lowerbound - 1, tau);
     verticeSize_reduced = g.vertices.size();
     if (verticeSize_reduced < lowerbound)
     {
@@ -633,9 +633,9 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     heurDgnTime.start();
     // TODO: 每次core、truss生成后重新计算candidate
     for (auto it = degenOrder.rbegin();
-    it != degenOrder.rend() && g.topkCoreNumber[*it] == g.maxCore; ++it)
+         it != degenOrder.rend() && g.topCoreNumber[*it] == g.maxCoreNumber; ++it)
     {
-#ifdef LOGPROB
+#if LOGPROB
         candidate.emplace_back(*it, 0.0);
 #else
         candidate.emplace_back(*it, 1.0);
@@ -650,7 +650,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     heurDgnTime.stop();
 
     coloringTime.start();
-    g.coloring(degenOrder, lowerbound - 1);
+    g.colorize(degenOrder, lowerbound - 1);
     coloringTime.stop();
 
     heurColorTime.start();
@@ -665,7 +665,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
     trussTime.start();
     if (algotype == algoType::truss)
     {
-        // g.topKtauTruss(lowerbound - 2, tau);
+        // g.toTopKtauTruss(lowerbound - 2, tau);
         g.CTCP(lowerbound, tau);
     }
     else
@@ -673,7 +673,7 @@ UG &g, unsigned int lowerbound, double tau, algoType algotype)
         for (auto v : g.vertices)
             sort(g.edges[v].begin(), g.edges[v].end(),
             [](auto const &a, auto const &b) { return a.v < b.v; });
-        g.sortFlag = UncertainGraph::SortBy::sortByVertexID;
+        g.sortFlag = UncertainGraph::SortBy::VertexID;
     }
     verticeSize_beforeBB = g.vertices.size();
     trussTime.stop();

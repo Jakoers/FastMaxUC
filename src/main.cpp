@@ -1,5 +1,5 @@
+#include "config.h"
 #include "algo.hpp"
-#include "tools.hpp"
 #include "utils.hpp"
 
 #include <iostream>
@@ -8,6 +8,7 @@
 #include <ctime>
 #include <string_view>
 #include <getopt.h>
+#include <filesystem>
 
 #include <cmath>
 
@@ -20,6 +21,7 @@ using std::fstream;
 using namespace GraphNameSpace;
 
 using std::clock_t;
+using std::string;
 using std::string_view;
 using std::vector;
 
@@ -27,12 +29,6 @@ Timer totalTime;
 Timer readGraphTimer;
 
 constexpr bool isCSV = true;
-
-void printClkLn1(char const *s, clock_t t)
-{
-    cout << s << ":\t" << t * 1.0 / CLOCKS_PER_SEC << " s.\n";
-    return;
-}
 
 void printClkLn1(string_view const s, Timer t)
 {
@@ -59,7 +55,7 @@ void printTimeInfo()
     printClkProp("HeurDegree", heurDgrTime, PreProTime);
     printClkProp("Decompose", decompTime, PreProTime);
     printClkProp("HeurDegen", heurDgnTime, PreProTime);
-    printClkProp("coloring", coloringTime, PreProTime);
+    printClkProp("colorize", coloringTime, PreProTime);
     printClkProp("HeurColor", heurColorTime, PreProTime);
     printClkProp("EdgeSort", trussTime, PreProTime);
     cout << "\n------";
@@ -101,15 +97,15 @@ void printCliqueInfo(vector<vID_t> const &clique, UncertainGraph const &g)
         cout << "\n";
     }
 
-    if (g.topkCoreNumber.size() == g.V)
+    if (g.topCoreNumber.size() == g.V)
     {
         cout << "core numbers:\t";
-        for (auto v : clique) cout << g.topkCoreNumber[v] << "\t";
+        for (auto v : clique) cout << g.topCoreNumber[v] << "\t";
         cout << "\n";
     }
 
     cout << "tau degrees:\t";
-    for (auto v : clique) cout << g.topkTauDegree[v] << "\t";
+    for (auto v : clique) cout << g.topTauDegree[v] << "\t";
     cout << "\n";
 }
 
@@ -137,32 +133,45 @@ int main(int argc, char *argv[])
     auto g = readFromFile(argv[1]);
     readGraphTimer.stop();
 
-    auto     k        = 1;
     auto     tau      = std::numeric_limits<double>::min();
     algoType algotype = algoType::core;
+    string   savePath;
 
-    char const *optString = "k:t:a:";
+    char const *optString = "k:t:a:s:";
     int         opt;
     optind = 2;
     while ((opt = getopt(argc, argv, optString)) != -1)
     {
         switch (opt)
         {
-            case 'k': k = atoi(optarg); break;
             case 't': tau = atof(optarg); break;
             case 'a': algotype = algoType(atoi(optarg)); break;
+            case 's': savePath = optarg; break;
             default:
                 cout << "unknown option: " << static_cast<char>(opt) << endl;
                 break;
         }
     }
 
+    if (!savePath.empty())
+    {
+        auto fileName = string(argv[1]);
+        fileName      = fileName.substr(fileName.find_last_of('/') + 1);
+        fileName      = fileName.substr(0, fileName.find_last_of("."));
+
+        if (!std::filesystem::exists(savePath))
+            std::filesystem::create_directories(savePath);
+        savePath = savePath + "/" + fileName + ".bin";
+        saveToFile(g, savePath);
+        return 0;
+    }
+
     auto n = g.V - 1;
     totalTime.start();
-#ifdef LOGPROB
-    auto clique = searchMaximumKTauClique(g, k, std::log(tau), algotype);
+#if LOGPROB
+    auto clique = searchMaximumKTauClique(g, std::log(tau), algotype);
 #else
-    auto clique = searchMaximumKTauClique(g, k, tau, algotype);
+    auto clique = searchMaximumKTauClique(g, tau, algotype);
 #endif
     totalTime.stop();
     // auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
@@ -180,21 +189,19 @@ int main(int argc, char *argv[])
     }
     cout << "begin times:" << std::put_time(curTimeStruct, "%F %T") << "\n";
 
-    cout << "finding maxmium " << k << " " << tau << " clique in " << argv[1]
-         << "\n";
+    cout << "finding maxmium " << tau << " clique in " << argv[1] << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
 
     printCliqueInfo(clique, g);
     printTimeInfo();
 
-    if (g.topkCoreNumber.size() == g.V)
-        cout << "maximum core number: " << g.maxCore << "\n";
+    if (g.topCoreNumber.size() == g.V)
+        cout << "maximum core number: " << g.maxCoreNumber << "\n";
 
     if (g.color.size() == g.V)
     {
         cout << "maximum color number: " << g.maxColor << "\n";
-        cout << "core color: " << g.coreColor[g.maxCore] << "\n";
     }
     cout << "Heuristic Size:" << HeurSize << ", Final Size:" << clique.size()
          << "\n";
