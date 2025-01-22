@@ -398,7 +398,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     verticeSet_t maximumClique;
 
     // auto sizeUpperBound = partial.size() + candidate.size();
-    auto sizeLowerBound = std::max(lowerbound - partial.size(), 1UL);
+    auto sizeLowerBound = lowerbound - std::min(partial.size(), lowerbound - 1);
     brchOrder.start();
     vector<size_t> order(candidate.size());
     std::iota(order.begin(), order.end(), 0UL);
@@ -408,7 +408,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     brchOrder.stop();
 
     // while (!candidate.empty() && sizeUpperBound >= lowerbound)
-    int newPariSize = partial.size() + 1;
+    auto newPariSize = partial.size() + 1;
     while (order.size() >= sizeLowerBound)
     {
         brchUpdate.start();
@@ -420,7 +420,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
 #if LOGPROB
         auto newProb = curProb + p;
         updateCandidate_linary(candidate, newCand, v, tau - newProb,
-        std::max(static_cast<size_t>(1u), lowerbound - partial.size() - 1), g);
+        lowerbound - std::min(lowerbound - 1, partial.size() + 1), g);
 #else
         // ! 这个函数的参数不对
         auto newProb = curProb * p;
@@ -440,7 +440,7 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
         {
             brchBound.start();
             auto hasEnoughColor = colorUpperBound(newCand, tau, g,
-            std::max(1, static_cast<int>(lowerbound) - newPariSize));
+            lowerbound - std::min(lowerbound - 1, newPariSize));
             brchBound.stop();
             if (!hasEnoughColor) continue;
             partial.insert(v);
@@ -508,7 +508,8 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     [&g](vID_t a, vID_t b) { return g.degrees[a] < g.degrees[b]; }));
     /*{ return g.topCoreNumber[a] < g.topCoreNumber[b]; }));*/
 
-    // assert(std::find(g.vertices.begin(), g.vertices.end(), 4328) == g.vertices.end());
+    // assert(std::find(g.vertices.begin(), g.vertices.end(), 4328) ==
+    // g.vertices.end());
 
     vector<vID_t> order;
     std::copy_if(g.vertices.begin(), g.vertices.end(),
