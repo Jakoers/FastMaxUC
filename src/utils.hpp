@@ -1,4 +1,5 @@
-#pragma once
+#ifndef UTILS_E27046B4_78E7_4E97_AB37_D6068CACA4FD
+#define UTILS_E27046B4_78E7_4E97_AB37_D6068CACA4FD
 
 #include <ostream>
 #include <concepts>
@@ -31,6 +32,25 @@ std::vector<std::size_t> argmin(Container c)
     std::iota(res.begin(), res.end(), 0);
     std::sort(
     res.begin(), res.end(), [&c](size_t a, size_t b) { return c[a] < c[b]; });
+    return res;
+}
+
+template <typename T> std::vector<std::size_t> argmax(std::span<T> c)
+{
+    std::vector<size_t> res(c.size());
+    std::iota(res.begin(), res.end(), 0);
+    std::sort(
+    res.begin(), res.end(), [&c](size_t a, size_t b) { return (c[a] > c[b]); });
+    return res;
+}
+
+template <typename T, typename F>
+std::vector<std::size_t> argmax(std::span<T> c, F cmp)
+{
+    std::vector<size_t> res(c.size());
+    std::iota(res.begin(), res.end(), 0);
+    std::sort(res.begin(), res.end(),
+    [&c, &cmp](size_t a, size_t b) { return cmp(c[a], c[b]); });
     return res;
 }
 
@@ -75,94 +95,6 @@ private:
     char                   fillChar;
 };
 
-#include <chrono>
-#include <cassert>
-
-template <typename T> struct is_ratio: std::false_type
-{
-};
-
-template <int64_t... Ns> struct is_ratio<std::ratio<Ns...>>: std::true_type
-{
-};
-
-#if __cplusplus >= 201'703L
-
-template <typename T> constexpr bool is_ratio_v = is_ratio<T>::value;
-
-template <typename T>
-concept IsRatio = is_ratio_v<T>;
-
-#endif
-
-class Timer
-{
-#if __cplusplus >= 201'703L
-    template <IsRatio TargetUnit = std::chrono::seconds::period>
-#else
-    template <typename TargetUnit>
-#endif
-    friend std::ostream &operator<<(std::ostream &os, Timer const &timer)
-    {
-        return os << timer.elapsedTime<TargetUnit>();
-    }
-
-public:
-#ifndef NDEBUG
-    Timer() :
-    elapsed(std::chrono::duration<double>::zero()), epoch(), isrunning(false)
-    {
-    }
-#else
-    Timer() : elapsed(std::chrono::duration<double>::zero()), epoch() {}
-#endif
-
-    void reset()
-    {
-        elapsed = {};
-        epoch   = {};
-    }
-
-    void start()
-    {
-#ifndef NDEBUG
-        assert(!isrunning && "Timer is already running.");
-        isrunning = true;
-#endif
-        epoch = st_clock::now();
-    }
-
-    void stop()
-    {
-#ifndef NDEBUG
-        assert(isrunning && "Timer has not been started.");
-        isrunning = false;
-#endif
-        elapsed += st_clock::now() - epoch;
-        // epoch    = {};
-    }
-
-#if __cplusplus >= 201'703L
-    template <IsRatio TargetUnit = std::chrono::seconds::period>
-#else
-    template <typename TargetUnit = std::chrono::seconds::period>
-#endif
-    double elapsedTime() const
-    {
-        return std::chrono::duration_cast<
-        std::chrono::duration<double, TargetUnit>>(elapsed)
-        .count();
-    }
-
-private:
-    using st_clock = std::chrono::steady_clock;
-    std::chrono::duration<double>     elapsed;
-    std::chrono::time_point<st_clock> epoch;
-#ifndef NDEBUG
-    bool isrunning;
-#endif
-};
-
 // std::pair<>'s hash method is copied from
 // https://www.zhihu.com/question/30921173/answer/1248680260
 
@@ -198,3 +130,62 @@ template <typename T1, typename T2> struct hash<std::pair<T1, T2>>
     }
 };
 } // namespace std
+
+template <typename T> struct LayerHeap
+{
+    LayerHeap(int V, size_t maxDegree)
+    {
+        layers.resize(maxDegree + 1);
+        position.resize(V);
+    }
+
+    void insert(T v, unsigned int layer)
+    {
+        assert(layer < layers.size());
+        position[v] = layers[layer].size();
+        layers[layer].emplace_back(v, false);
+    }
+
+    std::pair<T, bool> get(int layer) { return layers[layer].back(); }
+
+    void pop(int layer) { layers[layer].pop_back(); }
+
+    void move(T v, bool fake, int from, int to)
+    {
+        auto w                    = layers[from].back();
+        layers[from][position[v]] = w;
+        position[w.first]         = position[v];
+        layers[from].pop_back();
+
+        position[v] = layers[to].size();
+        layers[to].emplace_back(v, fake);
+        return;
+    }
+
+    std::vector<int>                             position;
+    std::vector<std::vector<std::pair<T, bool>>> layers;
+};
+
+struct FakeInfo
+{
+    unsigned int fakeDegree;
+    double       fakeProb;
+
+#ifdef LOGPROB
+    FakeInfo() :
+    fakeDegree(0), fakeProb(-std::numeric_limits<double>::infinity())
+    {
+    }
+#else
+    FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
+#endif
+
+    FakeInfo(unsigned int d, double p) : fakeDegree(d), fakeProb(p) {}
+
+    FakeInfo(std::pair<unsigned int, double> p) :
+    fakeDegree(p.first), fakeProb(p.second)
+    {
+    }
+};
+
+#endif /* UTILS_E27046B4_78E7_4E97_AB37_D6068CACA4FD */

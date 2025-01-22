@@ -55,12 +55,12 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
     for (auto [u, p] : can)
     {
         auto it = g.isNeighbor(v, u);
-        if (it != g.edges[v].end())
+        if (it)
         {
 #if LOGPROB
-            if (auto prob = it->p + p; prob >= target)
+            if (auto prob = (*it)->p + p; prob >= target)
 #else
-            if (auto prob = it->p * p; prob >= target)
+            if (auto prob = (*it)->p * p; prob >= target)
 #endif
                 newCan.emplace_back(u, prob);
         }
@@ -74,13 +74,14 @@ double target, size_t remain, subUG const &g)
 {
     newCan.clear();
 
-    auto et    = g.edges[v].begin();
-    auto etend = g.edges[v].end();
+    auto et    = g.edges.begin() + g.begins[v];
+    auto etend = et + g.degrees[v];
     assert(remain < g.probCoff.size());
     target -= g.probCoff[remain - 1];
 
     for (auto ct = can.begin(); ct != can.end() && et != etend;)
     {
+        assert(et->p <= 0.0);
         if (et->v < ct->vertex) et++;
         else if (et->v > ct->vertex) ct++;
         else
@@ -131,8 +132,7 @@ CanSet_t const &candidate, double const tau, subUG &g)
         auto c          = g.colorNum[u];
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
-    sort(colorMaxProb.begin(), colorMaxProb.end(),
-    [](double a, double b) { return a > b; });
+    sort(colorMaxProb.begin(), colorMaxProb.end(), std::greater<double>());
     auto ub1     = 0U;
     auto curProb = colorMaxProb[0];
 #if LOGPROB
@@ -201,8 +201,7 @@ static verticeSet_t genHeurDgre(UG &g, double tau)
     for (int t = 0; t < heurDgrTimes; t++)
     {
         auto v = vcp[t];
-        for (auto &e : g.getVertexNeighbors(v))
-            newCandidate.emplace_back(e.v, e.p);
+        for (auto &e : g.getEdgesOf(v)) newCandidate.emplace_back(e.v, e.p);
         cur.emplace(v);
 #if LOGPROB
         curProb = 0.0;
@@ -403,10 +402,8 @@ size_t lowerbound, double tau, subUG &g, unsigned int ub)
     brchOrder.start();
     vector<size_t> order(candidate.size());
     std::iota(order.begin(), order.end(), 0UL);
-    std::sort(order.begin(), order.end(), [&candidate, &g](size_t a, size_t b)
-    {
-        return g.edges[candidate[a].vertex].size()
-             > g.edges[candidate[b].vertex].size();
+    std::sort(order.begin(), order.end(), [&candidate, &g](size_t a, size_t b) {
+        return g.degrees[candidate[a].vertex] > g.degrees[candidate[b].vertex];
     });
     brchOrder.stop();
 
@@ -503,14 +500,15 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
 #endif
     // size_t maxDegree = 0;
     auto &maxDegree = BranchmaxDegree;
-    for (auto v : g.vertices)
-        maxDegree = std::max(maxDegree, g.edges[v].size());
+    for (auto v : g.vertices) maxDegree = std::max(maxDegree, g.degrees[v]);
     subUG subg(maxDegree + 1, g.V, std::move(probCoff));
 
     auto periphery = maxClique;
     periphery.erase(std::min_element(periphery.begin(), periphery.end(),
-    [&g](vID_t a, vID_t b) { return g.edges[a].size() < g.edges[b].size(); }));
+    [&g](vID_t a, vID_t b) { return g.degrees[a] < g.degrees[b]; }));
     /*{ return g.topCoreNumber[a] < g.topCoreNumber[b]; }));*/
+
+    // assert(std::find(g.vertices.begin(), g.vertices.end(), 4328) == g.vertices.end());
 
     vector<vID_t> order;
     std::copy_if(g.vertices.begin(), g.vertices.end(),
@@ -534,7 +532,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         if (ub < lb) continue;
         helperCand.start();
         newCan.clear();
-        for (auto [v, p] : subg.edges[0]) newCan.emplace_back(v, p);
+        for (auto [v, p] : subg.getEdgesOf(0)) newCan.emplace_back(v, p);
         helperCand.stop();
         helperclUB.start();
         auto cub = colorUpperBound(newCan, tau, subg);
@@ -577,34 +575,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
 {
     PreProTime.start();
     calDgreeTime.start();
-
-    g.topTauDegree.resize(g.V);
-    for (auto v : g.vertices)
-    {
-        auto d = 0U;
-#if LOGPROB
-        auto q = 0.0;
-#else
-        auto q = 1.0;
-#endif
-        auto  i = 0U;
-        auto  s = g.edges[v].size();
-        auto &n = g.edges[v];
-        for (; i != s; ++i)
-        {
-            auto p = n[i].p;
-#if LOGPROB
-            q += p;
-#else
-            q *= p;
-#endif
-            if (q < tau) break;
-            ++d;
-        }
-        g.topTauDegree[v] = d;
-        for (; (i != s) && (n[i].p > tau); ++i) {}
-        n.resize(i);
-    }
+    g.calTopDgrAndrmvLowProb(tau);
     calDgreeTime.stop();
 
     CanSet_t     candidate;
@@ -633,7 +604,8 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
     heurDgnTime.start();
     // TODO: 每次core、truss生成后重新计算candidate
     for (auto it = degenOrder.rbegin();
-         it != degenOrder.rend() && g.topCoreNumber[*it] == g.maxCoreNumber; ++it)
+         it != degenOrder.rend() && g.topCoreNumber[*it] == g.maxCoreNumber;
+         ++it)
     {
 #if LOGPROB
         candidate.emplace_back(*it, 0.0);
@@ -663,17 +635,12 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
     heurColorTime.stop();
 
     trussTime.start();
+    g.sortEdges(UncertainGraph::SortBy::VertexID);
+
     if (algotype == algoType::truss)
     {
         // g.toTopKtauTruss(lowerbound - 2, tau);
         g.CTCP(lowerbound, tau);
-    }
-    else
-    {
-        for (auto v : g.vertices)
-            sort(g.edges[v].begin(), g.edges[v].end(),
-            [](auto const &a, auto const &b) { return a.v < b.v; });
-        g.sortFlag = UncertainGraph::SortBy::VertexID;
     }
     verticeSize_beforeBB = g.vertices.size();
     trussTime.stop();

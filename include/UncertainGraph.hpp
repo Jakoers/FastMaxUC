@@ -1,5 +1,6 @@
 #pragma once
 #include "config.h"
+#include "Timer.hpp"
 
 #include <string_view>
 #include <vector>
@@ -8,21 +9,55 @@
 
 #include <queue>
 
-#include "utils.hpp"
+#include <span>
+#include <optional>
+
+#include <cassert>
 
 namespace GraphNameSpace
 {
 
 using vID_t = unsigned int;
 
+/**
+ * @brief 完成两个概率p1和p2的乘法。针对LOGPROB进行了适配
+ *
+ * @param p1 概率
+ * @param p2 概率
+ * @return double p1*p2，如果是对数概率则是p1+p2
+ */
+inline double pbMulti(double p1, double p2)
+{
+#if LOGPROB
+    return p1 + p2;
+#else
+    return p1 * p2;
+#endif
+}
+
 struct edgeEle
 {
     vID_t  v;
     double p;
 
+    // bool operator<(edgeEle const &rhs) const noexcept
+    // {
+    //     return (p == rhs.p) ? v < rhs.v : p > rhs.p;
+    // }
+
+    // bool operator>(edgeEle const &rhs) const noexcept
+    // {
+    //     return (p == rhs.p) ? v < rhs.v : p < rhs.p;
+    // }
+
     bool operator<(edgeEle const &rhs) const noexcept
     {
-        return (p == rhs.p) ? v < rhs.v : p > rhs.p;
+        return this->v < rhs.v;
+    }
+
+    bool operator>(edgeEle const &rhs) const noexcept
+    {
+        return this->v > rhs.v;
     }
 
     bool operator==(edgeEle const &rhs) const noexcept
@@ -30,6 +65,16 @@ struct edgeEle
         return p == rhs.p && v == rhs.v;
     }
 };
+
+static inline bool probLess(edgeEle const &lhs, edgeEle const &rhs) noexcept
+{
+    return lhs.p == rhs.p ? lhs.v < rhs.v : lhs.p < rhs.p;
+}
+
+static inline bool probGreater(edgeEle const &lhs, edgeEle const &rhs) noexcept
+{
+    return lhs.p == rhs.p ? lhs.v < rhs.v : lhs.p > rhs.p;
+}
 
 struct EdgeEle_hash
 {
@@ -57,37 +102,42 @@ public:
         VertexID
     };
 
-    vID_t  V;
-    SortBy sortFlag;
+    vID_t V;
 
-    std::vector<vID_t>                vertices;
-    std::vector<std::vector<edgeEle>> edges;
+    std::vector<vID_t>   vertices;
+    std::vector<edgeEle> edges;
+    std::vector<size_t>  begins;
+    std::vector<size_t>  degrees;
+    SortBy               sortFlag;
 
     std::vector<unsigned int> topTauDegree;
     std::vector<unsigned int> topCoreNumber;
-    unsigned int              degeneracy;
     std::vector<unsigned int> color;
-    unsigned int              maxCoreNumber;
-    unsigned int              maxColor;
 
-    UncertainGraph(vID_t _V, std::vector<std::vector<edgeEle>> &&_edges) :
-    V(_V), edges(_edges), sortFlag(SortBy::Probability)
+    unsigned int degeneracy;
+    unsigned int maxCoreNumber;
+    unsigned int maxColor;
+
+    UncertainGraph(vID_t _V, decltype(edges) &&_edges,
+    decltype(begins) &&_begins, decltype(degrees) &&_degrees) :
+    V(_V), edges(_edges), begins(_begins), degrees(_degrees),
+    sortFlag(SortBy::Probability)
     {
         vertices.resize(V - 1);
         std::iota(vertices.begin(), vertices.end(), 1U);
         topCoreNumber.resize(0);
     }
 
-    auto getVertexDegree(vID_t v) const { return edges[v].size(); }
+    auto getVertexDegree(vID_t v) const { return degrees[v]; }
 
-    auto &getVertexNeighbors(vID_t v) { return edges[v]; }
-
-    auto &getVertexNeighbors(vID_t v) const { return edges[v]; }
-
-    void deleteEdge(vID_t u, std::vector<edgeEle>::iterator it)
+    auto getEdgesOf(vID_t v)
     {
-        if (it != edges[u].end()) it->p = -(it->p);
-        return;
+        return std::span<edgeEle>(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf(vID_t v) const
+    {
+        return std::span<edgeEle const>(edges.begin() + begins[v], degrees[v]);
     }
 
     void induceByVertice(std::vector<vID_t> &&verticesRemain)
@@ -98,17 +148,12 @@ public:
         // int newMaxDegree = 0;
         for (auto i : verticesRemain)
         {
-            std::erase_if(
-            edges[i], [&remain](edgeEle const &e) { return !remain[e.v]; });
-            // int newDegree = 0;
-            // for (auto &e : edges[i])
-            // {
-            //     if (remain[e.v]) edges[i][newDegree++] = std::move(e);
-            // }
-            // edges[i].resize(newDegree);
-            // newMaxDegree = std::max(newMaxDegree, newDegree);
+            auto b      = edges.begin() + begins[i];
+            auto e      = b + degrees[i];
+            auto newEnd = std::remove_if(
+            b, e, [&remain](edgeEle const &e) { return !remain[e.v]; });
+            degrees[i] = newEnd - b;
         }
-        // maxDegree      = newMaxDegree;
         this->vertices = verticesRemain;
     }
 
@@ -120,35 +165,51 @@ public:
      * @return vector<edgeEle>::iterator
      * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
      */
-    constexpr std::vector<edgeEle>::iterator isNeighbor(
+    constexpr std::optional<std::vector<edgeEle>::iterator> isNeighbor(
     vID_t v, vID_t u) noexcept
     {
         // 二分搜索的效果不好
-        auto it = edges[v].begin();
-        auto e  = edges[v].end();
+        auto it = edges.begin() + begins[v];
+        auto e  = it + degrees[v];
         while (it != e)
         {
-            if (it->v == u) break;
+            if (it->v == u) return it;
             ++it;
         }
 
-        return it;
+        return std::nullopt;
     }
 
-    constexpr std::vector<edgeEle>::const_iterator isNeighbor(
+    constexpr std::optional<std::vector<edgeEle>::const_iterator> isNeighbor(
     vID_t v, vID_t u) const noexcept
     {
         return const_cast<UncertainGraph *>(this)->isNeighbor(v, u);
     }
 
-    std::vector<edgeEle>::const_iterator isNeighbor_binary(
+    std::optional<std::vector<edgeEle>::const_iterator> isNeighbor_binary(
     vID_t v, vID_t u) const noexcept
     {
-        auto it = std::lower_bound(edges[v].begin(), edges[v].end(), u,
-        [](edgeEle const &a, vID_t u) { return a.v < u; });
+        assert(sortFlag == SortBy::VertexID);
+        auto b  = edges.begin() + begins[v];
+        auto e  = b + degrees[v];
+        auto it = std::lower_bound(
+        b, e, u, [](edgeEle const &a, vID_t u) { return a.v < u; });
 
-        if (it != edges[v].end() && it->v == u) return it;
-        else return edges[v].end();
+        if (it != e && it->v == u) return it;
+        else return std::nullopt;
+    }
+
+    std::optional<std::vector<edgeEle>::iterator> isNeighbor_binary(
+    vID_t v, vID_t u) noexcept
+    {
+        assert(sortFlag == SortBy::VertexID);
+        auto b  = edges.begin() + begins[v];
+        auto e  = b + degrees[v];
+        auto it = std::lower_bound(
+        b, e, u, [](edgeEle const &a, vID_t u) { return a.v < u; });
+
+        if (it != e && it->v == u) return it;
+        else return std::nullopt;
     }
 
     /**
@@ -160,6 +221,41 @@ public:
      * @return std::vector<edgeEle>
      */
     // std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
+
+    void calTopDgrAndrmvLowProb(double tau)
+    {
+        topTauDegree.resize(V);
+        for (auto v : vertices)
+        {
+            auto d = 0U;
+#if LOGPROB
+            auto q = 0.0;
+#else
+            auto q = 1.0;
+#endif
+            auto b = edges.begin() + begins[v];
+            auto e = b + degrees[v];
+            for (auto it = b; it != e; it++)
+            {
+#if LOGPROB
+                q += it->p;
+#else
+                q *= it->p;
+#endif
+                if (q < tau) break;
+                d++;
+            }
+            topTauDegree[v] = d;
+            for (auto it = b + d; it != e; it++)
+            {
+                if (it->p < tau)
+                {
+                    degrees[v] = it - b;
+                    break;
+                }
+            }
+        }
+    }
 
     /**
      * @brief Get vertex v's top tau degree. edges[v] should be sorted in
@@ -179,7 +275,7 @@ public:
 #else
         auto q = 1.0;
 #endif
-        for (auto [v, p] : edges[v])
+        for (auto [v, p] : getEdgesOf(v))
         {
             if (deleted[v]) continue;
 
@@ -205,7 +301,7 @@ public:
 #else
         double cur = 1.0;
 #endif
-        for (auto &e : edges[v])
+        for (auto &e : getEdgesOf(v))
         {
             if (deleted[e.v]) continue;
 #ifdef LOGPROB
@@ -220,40 +316,63 @@ public:
         return {d, lowProb};
     }
 
-    /**
-     * @brief
-     *
-     * @param commonNeighbors Common neighbors are sorted in descending order of
-     * probability.
-     * @param p
-     * @param tau
-     * @return std::size_t
-     */
-    // std::size_t toptauTriangle(
-    // std::vector<edgeEle> &commonNeighbors, double p, double tau)
-    // {
-    //     if (p < tau) return 0;
-    //     std::size_t count = 0;
-    //     for (auto [_, q] : commonNeighbors)
+    std::pair<unsigned int, double> getTopTriangle(
+    vID_t u, vID_t v, double p, double tau) const;
     //     {
-    //         p *= q;
-    //         if (p < tau) break;
-    //         ++count;
-    //     }
-    //     return count;
-    // }
+    //         assert(sortFlag == SortBy::VertexID);
+    // #if LOGPROB
+    //         tau -= p;
+    // #else
+    //         tau /= p;
+    // #endif
+    //         std::vector<double> triangles;
 
-    // void deleteEdge(vID_t u, vID_t v)
-    // {
-    //     auto it = isNeighbor(u, v);
-    //     if (it != edges[u].end() && it->p > 0) it->p = -(it->p);
-    //     return;
-    // }
+    //         auto ut   = edges.begin() + begins[u];
+    //         auto vt   = edges.begin() + begins[v];
+    //         auto uend = ut + degrees[u];
+    //         auto vend = vt + degrees[v];
+    //         while (ut != uend && vt != vend)
+    //         {
+    //             if (ut->v < vt->v) ++ut;
+    //             else if (ut->v > vt->v) ++vt;
+    //             else
+    //             {
+    // #if LOGPROB
+    //                 if (auto curProb = ut->p + vt->p; curProb >= tau)
+    // #else
+    //                 if (auto curProb = ut->p * vt->p; curProb >= tau)
+    // #endif
+    //                     triangles.push_back(curProb);
+    //             }
+    //         }
+
+    //         sort(triangles.begin(), triangles.end(), std::greater());
+    //         unsigned int count = 0;
+    //         double       lowProb;
+    // #if LOGPROB
+    //         auto curProb = 0.0;
+    // #else
+    //         auto curProb = 1.0;
+    // #endif
+    //         for (auto tri : triangles)
+    //         {
+    // #if LOGPROB
+    //             curProb += tri;
+    // #else
+    //             curProb *= tri;
+    // #endif
+    //             if (curProb < tau) break;
+    //             lowProb = tri;
+    //             count++;
+    //         }
+
+    //         return {count, lowProb};
+    //     }
 
     /**
-     * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph need
-     * to be sorted in descending order of probability, and topTauDegree must
-     * be computed first.
+     * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph
+     * need to be sorted in descending order of probability, and
+     * topTauDegree must be computed first.
      *
      * @param k
      * @param tau
@@ -261,7 +380,21 @@ public:
      */
     void toTopKTauCore(std::size_t k, double tau);
 
-    void toTopKTauCore_fast(std::size_t k);
+    void toTopKTauCore_fast(std::size_t k)
+    {
+        std::vector<bool> remain(V, false);
+        std::erase_if(vertices, [&](vID_t v) { return topCoreNumber[v] < k; });
+        for (auto v : vertices) remain[v] = true;
+
+        for (auto v : vertices)
+        {
+            auto b      = edges.begin() + begins[v];
+            auto e      = b + degrees[v];
+            auto newEnd = std::remove_if(
+            b, e, [&remain](edgeEle const &e) { return !remain[e.v]; });
+            degrees[v] = newEnd - b;
+        }
+    }
 
     void toTopKtauTruss(std::size_t k, double tau);
 
@@ -278,32 +411,34 @@ public:
 
     void colorize(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
-    //! warning: This function do not define correctly!
-    void toDAG(std::vector<int> const &order);
-
     void CTCP(unsigned int const k, double const tau);
-
-    // auto vertexUpperBound(vID_t v)
-    // {
-    //     return std::min(this->topCoreNumber[v] + 1, this->color[v]);
-    // }
 
     unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
     double const tau, unsigned int const lowerbound, std::vector<bool> &buff,
     std::vector<bool> const &visited) const;
 
-    // std::vector<vID_t> mapping;
-
-    std::vector<double> probCoff;
-
-    // private:
-    explicit UncertainGraph(vID_t V)
+    void sortEdges(SortBy const _sortFlag)
     {
-        this->V = V;
-        this->edges.resize(V);
-        this->topCoreNumber.resize(V);
-        this->color.resize(V);
+        if (_sortFlag == this->sortFlag) return;
+
+        for (auto v : vertices)
+        {
+            auto b = edges.begin() + begins[v];
+            auto e = b + degrees[v];
+            if (_sortFlag == SortBy::VertexID)
+                std::sort(b, e,
+                [](edgeEle const &a, edgeEle const &b) { return a.v < b.v; });
+            else
+                std::sort(b, e,
+                [](edgeEle const &a, edgeEle const &b) { return a.p > b.p; });
+        }
+
+        this->sortFlag = _sortFlag;
+        return;
     }
+
+private:
+    void reBuild(std::vector<bool> const &vertRemoved);
 };
 
 UncertainGraph readFromFile(std::string_view filename);
@@ -312,11 +447,13 @@ void           saveToFile(UncertainGraph const &g, std::string_view filename);
 class subUG
 {
 public:
-    vID_t                             V;
-    std::vector<vID_t>                vertices;
-    std::vector<double>               maxProb;
-    std::vector<std::vector<edgeEle>> edges;
-    std::vector<vID_t>                backward;
+    vID_t                V;
+    std::vector<vID_t>   vertices;
+    std::vector<double>  maxProb;
+    std::vector<edgeEle> edges;
+    std::vector<size_t>  begins;
+    std::vector<size_t>  degrees;
+    std::vector<vID_t>   backward;
 
     std::vector<unsigned int> coreNum;
     std::vector<unsigned int> colorNum;
@@ -337,8 +474,7 @@ public:
     V(V), probCoff(probCoff) /*, maximumV(maximumV)*/
     {
         vertices.reserve(V);
-        edges.resize(V);
-        for (auto &e : edges) e.reserve(V);
+        // edges.resize(V);
         backward.reserve(V);
         coreNum.resize(V);
         colorNum.resize(V);
@@ -355,10 +491,25 @@ public:
         std::vector<bool> deleted(V, true);
         std::erase_if(vertices, [&](vID_t v) { return coreNum[v] < k; });
         for (auto v : vertices) deleted[v] = false;
-        for (auto &edge : edges)
-            std::erase_if(
-            edge, [&deleted](edgeEle const &e) { return deleted[e.v]; });
+        for (auto v : vertices)
+        {
+            auto b      = edges.begin() + begins[v];
+            auto e      = b + degrees[v];
+            auto newEnd = std::remove_if(
+            b, e, [&deleted](edgeEle const &e) { return deleted[e.v]; });
+            degrees[v] = newEnd - b;
+        }
         return;
+    }
+
+    auto getEdgesOf(vID_t v)
+    {
+        return std::span<edgeEle>(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf(vID_t v) const
+    {
+        return std::span<edgeEle const>(edges.begin() + begins[v], degrees[v]);
     }
 
 private:

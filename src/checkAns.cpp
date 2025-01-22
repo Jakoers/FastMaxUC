@@ -27,9 +27,9 @@ bool check(UncertainGraph const &g, vector<vID_t> const &ans, double tau)
         for (auto j = i + 1; j < n; j++)
         {
             auto it = g.isNeighbor(v, ans[j]);
-            if (it == g.edges[v].end()) return false;
+            if (!it) return false;
 #if LOGPROB
-            cur += it->p;
+            cur += (*it)->p;
 #else
             cur *= it->p;
 #endif
@@ -59,8 +59,8 @@ int main(int argc, char *argv[])
     auto   g   = readFromFile(argv[1]);
     auto   ans = readClique(argv[2]);
     double tau = atof(argv[3]);
-    #if LOGPROB
+#if LOGPROB
     tau = log(tau);
-    #endif
-    cout << check(g, ans, tau) << endl;
+#endif
+    cout << std::boolalpha << check(g, ans, tau) << endl;
 }

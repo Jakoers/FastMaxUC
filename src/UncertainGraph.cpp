@@ -30,11 +30,13 @@ static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
-    unsigned int            V;
-    vector<vector<edgeEle>> edges;
+    unsigned int    V;
+    unsigned int    E;
+    vector<size_t>  begins;
+    vector<size_t>  degrees;
+    vector<edgeEle> edges;
 
-    auto suffixBegin = fileName.find('.');
-    if (fileName.substr(suffixBegin + 1) == "bin")
+    if (fileName.substr(fileName.find('.') + 1) == "bin")
     {
         auto f = fopen(fileName.data(), "rb");
         if (f == NULL)
@@ -64,14 +66,17 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         }
 #endif
         unusedVar = fread(&V, sizeof(V), 1, f);
-        edges.resize(V);
-        vector<size_t> degree(V);
-        unusedVar = fread(degree.data(), sizeof(degree[0]), V, f);
+        begins.resize(V);
+        degrees.resize(V);
+        unusedVar = fread(&E, sizeof(E), 1, f);
+        edges.resize(E);
+        unusedVar = fread(begins.data(), sizeof(begins[0]), V, f);
+        unusedVar = fread(degrees.data(), sizeof(degrees[0]), V, f);
 
-        for (auto i = 1U; i < V; i++)
+        for (auto i = 0U; i < V; i++)
         {
-            edges[i].resize(degree[i]);
-            unusedVar = fread(edges[i].data(), sizeof(edgeEle), degree[i], f);
+            unusedVar
+            = fread(edges.data() + begins[i], sizeof(edgeEle), degrees[i], f);
         }
 
         unusedVar++;
@@ -94,14 +99,19 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             cerr << "error in readFromFile" << endl;
             exit(1);
         }
-        int  maximumVertexID, E;
-        auto readCount = sscanf(buffer, "%d %d", &maximumVertexID, &E);
-        V              = maximumVertexID + 1;
-        vector<int> degrees(V);
-        // vector<vector<edgeEle>> edges(V);
-        edges.resize(V);
 
-        for (auto i = 0; i < E; i++)
+        auto readCount = sscanf(buffer, "%d %d", &V, &E);
+        if (readCount != 2)
+        {
+            cerr << "error in readFromFile" << endl;
+            exit(1);
+        }
+        begins.resize(V);
+        degrees.resize(V);
+        vector<vector<edgeEle>> tempEdges(V);
+        edges.reserve(E);
+
+        for (auto i = 0U; i < E; i++)
         {
             int    u, v;
             double p;
@@ -115,18 +125,25 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             if (u == v) continue;
 #if LOGPROB
             p = std::log(p);
+            if (!std::signbit(p)) p = -p; // 把0.0变成-0.0
 #endif
-            edges[u].emplace_back(v, p);
-            edges[v].emplace_back(u, p);
-            ++degrees[u];
-            ++degrees[v];
+            tempEdges[u].emplace_back(v, p);
+            tempEdges[v].emplace_back(u, p);
         }
         fclose(f);
 
-        for (auto &row : edges) { std::sort(row.begin(), row.end()); }
+        for (auto v = 0U; v < V; v++)
+        {
+            begins[v]  = edges.size();
+            degrees[v] = tempEdges[v].size();
+            auto &row  = tempEdges[v];
+            std::sort(row.begin(), row.end(), probGreater);
+            std::copy(row.begin(), row.end(), std::back_inserter(edges));
+        }
     }
 
-    return UncertainGraph(V, std::move(edges));
+    return UncertainGraph(
+    V, std::move(edges), std::move(begins), std::move(degrees));
 }
 
 void GraphNameSpace::saveToFile(
@@ -140,11 +157,13 @@ UncertainGraph const &g, std::string_view filename)
 #endif
     fwrite(&flag, sizeof(flag), 1, f);
     fwrite(&(g.V), sizeof(g.V), 1, f);
-    vector<size_t> degree(g.V);
-    for (auto i = 1U; i < g.V; i++) degree[i] = g.edges[i].size();
-    fwrite(degree.data(), sizeof(degree[0]), g.V, f);
-    for (auto i = 1U; i < g.V; i++)
-        fwrite(g.edges[i].data(), sizeof(edgeEle), degree[i], f);
+    auto edgesCount = 0U;
+    for (auto v : g.vertices) edgesCount += g.degrees[v];
+    fwrite(&edgesCount, sizeof(edgesCount), 1, f);
+    fwrite(g.begins.data(), sizeof(g.begins[0]), g.V, f);
+    fwrite(g.degrees.data(), sizeof(g.degrees[0]), g.V, f);
+    for (auto v : g.vertices)
+        fwrite(g.edges.data() + g.begins[v], sizeof(edgeEle), g.degrees[v], f);
     fclose(f);
     return;
 }
@@ -173,7 +192,7 @@ void UncertainGraph::toTopKTauCore(size_t k, double tau)
     {
         for (auto v : deleteq)
         {
-            for (auto e : edges[v])
+            for (auto e : getEdgesOf(v))
             {
                 if (deleted[e.v]) continue;
 
@@ -201,50 +220,6 @@ void UncertainGraph::toTopKTauCore(size_t k, double tau)
     return;
 }
 
-void UncertainGraph::toTopKTauCore_fast(std::size_t k)
-{
-    vector<vID_t> newV;
-    std::copy_if(vertices.begin(), vertices.end(), std::back_inserter(newV),
-    [&](auto v) { return topCoreNumber[v] >= k; });
-    induceByVertice(std::move(newV));
-    return;
-}
-
-struct LayerHeap
-{
-    LayerHeap(int V, size_t maxDegree)
-    {
-        layers.resize(maxDegree + 1);
-        position.resize(V);
-    }
-
-    void insert(vID_t v, unsigned int layer)
-    {
-        assert(layer < layers.size());
-        position[v] = layers[layer].size();
-        layers[layer].emplace_back(v, false);
-    }
-
-    std::pair<vID_t, bool> get(int layer) { return layers[layer].back(); }
-
-    void pop(int layer) { layers[layer].pop_back(); }
-
-    void move(vID_t v, bool fake, int from, int to)
-    {
-        auto w                    = layers[from].back();
-        layers[from][position[v]] = w;
-        position[w.first]         = position[v];
-        layers[from].pop_back();
-
-        position[v] = layers[to].size();
-        layers[to].emplace_back(v, fake);
-        return;
-    }
-
-    vector<int>                            position;
-    vector<vector<std::pair<vID_t, bool>>> layers;
-};
-
 vector<vID_t> UncertainGraph::topKCoreDecompose(
 unsigned int k, double tau, vector<vID_t> &vertices)
 {
@@ -261,7 +236,7 @@ unsigned int k, double tau, vector<vID_t> &vertices)
         maxDegree = std::max(maxDegree, fakeDegree[v]);
     }
 
-    LayerHeap lHeap(V, maxDegree);
+    LayerHeap<vID_t> lHeap(V, maxDegree);
     for (auto v : vertices) lHeap.insert(v, fakeDegree[v]);
 
     vector<vID_t> degeneracyOrder;
@@ -290,9 +265,9 @@ unsigned int k, double tau, vector<vID_t> &vertices)
 
             degeneracyOrder.emplace_back(v);
             topCoreNumber[v] = coreNum;
-            deleted[v]        = true;
+            deleted[v]       = true;
 
-            for (auto [u, p] : getVertexNeighbors(v))
+            for (auto [u, p] : getEdgesOf(v))
             {
                 if (deleted[u]) continue;
                 if (fakeDegree[u] > coreNum && p >= fakeProb[u])
@@ -319,7 +294,7 @@ std::vector<vID_t> const &order, unsigned int coreNum)
         // 所有的函数调用都传的degeneracy order
         // if (topCoreNumber[v] < coreNum) continue;
         if (topCoreNumber[v] < coreNum) break;
-        for (auto [u, _] : getVertexNeighbors(v)) colorCount[color[u]] = true;
+        for (auto [u, _] : getEdgesOf(v)) colorCount[color[u]] = true;
         for (unsigned int c = 1U; c <= maxColor; ++c)
         {
             if (!colorCount[c])
@@ -334,23 +309,9 @@ std::vector<vID_t> const &order, unsigned int coreNum)
             colorCount.push_back(false);
         }
         std::fill(colorCount.begin(), colorCount.end(), false);
-
     }
     this->maxColor = maxColor;
     return;
-}
-
-void UncertainGraph::toDAG(vector<int> const &order)
-{
-    vector<bool> deleted(V, false);
-    for (auto v : order)
-    {
-        deleted[v] = true;
-        for (auto it = edges[v].begin(); it != edges[v].end(); it++)
-        {
-            if (deleted[it->v]) deleteEdge(v, it);
-        }
-    }
 }
 
 unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, double tau,
@@ -363,21 +324,26 @@ unsigned int lb, std::vector<bool> const &visited)
     backward.clear();
     // foreward[v] = 0; //! 防止出现重复的跟0相关的边，v不放入foreward
     backward.push_back(v);
-    edges[0].clear();
+    edges.clear();
+    begins.clear();
+    degrees.clear();
     buff[0] = true;
-    for (auto [u, p] : g.edges[v])
+    for (auto [u, p] : g.getEdgesOf(v))
     {
         if (visited[u]) continue;
         vID_t u0    = backward.size();
         foreward[u] = u0;
         buff[u0]    = true;
         backward.push_back(u);
-        edges[u0].clear();
-        edges[u0].emplace_back(0, p);
-        edges[0].emplace_back(u0, p);
+        // edges[u0].emplace_back(0, p);
+        edges.emplace_back(u0, p);
     }
 
     vertices.resize(backward.size());
+    begins.resize(backward.size());
+    degrees.resize(backward.size());
+    begins[0]  = 0;
+    degrees[0] = edges.size();
     std::iota(vertices.begin(), vertices.end(), 0U);
     getVerticesTime.stop();
 
@@ -385,16 +351,22 @@ unsigned int lb, std::vector<bool> const &visited)
     bool changed = false;
     for (auto u0 = 1U; u0 < backward.size(); u0++)
     {
-        auto u = backward[u0];
-        for (auto [w, p] : g.edges[u])
+        auto u     = backward[u0];
+        begins[u0] = edges.size();
+        auto d     = 1U;
+        assert(edges.size() >= u0);
+        edges.emplace_back(0, edges[u0 - 1].p);
+        for (auto [w, p] : g.getEdgesOf(u))
         {
             assert(foreward[w] <= V);
             if (auto w0 = foreward[w]; buff[w0])
             {
-                edges[u0].emplace_back(w0, p);
+                edges.emplace_back(w0, p);
+                d++;
             }
         }
-        if (edges[u0].size() < lb - 1)
+        degrees[u0] = d;
+        if (d < lb - 1)
         {
             changed  = true;
             buff[u0] = false;
@@ -411,8 +383,12 @@ unsigned int lb, std::vector<bool> const &visited)
         std::erase_if(vertices, [&](vID_t v) { return !buff[v]; });
         for (auto u0 : vertices)
         {
-            std::erase_if(edges[u0], [&](edgeEle e) { return !buff[e.v]; });
-            if (edges[u0].size() < lb - 1)
+            auto b = edges.begin() + begins[u0];
+            auto e = b + degrees[u0];
+            auto newEnd
+            = std::remove_if(b, e, [&](edgeEle e) { return !buff[e.v]; });
+            degrees[u0] = newEnd - b;
+            if (degrees[u0] < lb - 1)
             {
                 changed  = true;
                 buff[u0] = false;
@@ -428,7 +404,7 @@ unsigned int lb, std::vector<bool> const &visited)
     auto edgeSizeBound = g.maxCoreNumber * (g.maxCoreNumber + 1) / 2;
     for (auto w : vertices)
     {
-        for (auto [u, p] : edges[w])
+        for (auto [u, p] : getEdgesOf(w))
         {
             if (u > w) break;
             if (topProb.size() < edgeSizeBound) topProb.push(p);
