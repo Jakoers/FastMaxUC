@@ -27,6 +27,19 @@ vector<edgeEle> toEdgeList(vector<std::pair<vID_t, double>> l)
     return res;
 }
 
+bool compareSpanVector(
+std::span<edgeEle const> const &a, vector<edgeEle> const &b)
+{
+    if (a.size() != b.size()) return false;
+
+    for (size_t i = 0; i < a.size(); i++)
+    {
+        if (a[i] != b[i]) return false;
+    }
+
+    return true;
+}
+
 void test_readGraph(UncertainGraph const &g)
 {
     test_assert(g.V, 9);
@@ -46,7 +59,7 @@ void test_readGraph(UncertainGraph const &g)
     for (auto v : vertices_answer)
     {
         test_assert_true(
-        g.getVertexNeighbors(v) == toEdgeList(edges_answer[v - 1]));
+        compareSpanVector(g.getEdgesOf(v), toEdgeList(edges_answer[v - 1])));
     }
 }
 
@@ -72,7 +85,7 @@ void test_saveAsBin(UncertainGraph const &g)
     for (auto v : vertices_answer)
     {
         test_assert_true(
-        g2.getVertexNeighbors(v) == toEdgeList(edges_answer[v - 1]));
+        compareSpanVector(g2.getEdgesOf(v), toEdgeList(edges_answer[v - 1])));
     }
 }
 
@@ -96,7 +109,7 @@ void test_induceByVertices(UncertainGraph &g)
     for (auto v : vertices_answer)
     {
         test_assert_true(
-        g.getVertexNeighbors(v) == toEdgeList(edges_answer[v - 1]));
+        compareSpanVector(g.getEdgesOf(v), toEdgeList(edges_answer[v - 1])));
     }
 }
 
@@ -150,7 +163,7 @@ void test_topKTauCore(UncertainGraph &g)
     for (auto v : vertices_answer)
     {
         test_assert_true(
-        g.getVertexNeighbors(v) == toEdgeList(edges_answer[v - 1]));
+        compareSpanVector(g.getEdgesOf(v), toEdgeList(edges_answer[v - 1])));
     }
 }
 
@@ -170,11 +183,46 @@ void test_coreDecompose(UncertainGraph &g)
         test_assert_true(g.topCoreNumber[v] == coreNumber_answer[v - 1]);
 
     for (auto i = 1U; i < dengenOrder.size(); i++)
-        test_assert_true(g.topCoreNumber[dengenOrder[i]]
-                         >= g.topCoreNumber[dengenOrder[i - 1]]);
+        test_assert_true(
+        g.topCoreNumber[dengenOrder[i]] >= g.topCoreNumber[dengenOrder[i - 1]]);
 }
 
-void test_CTCP(UncertainGraph &g) {}
+void test_CTCP(UncertainGraph &g)
+{
+    g.sortEdges(UncertainGraph::SortBy::VertexID);
+#if LOGPROB
+    g.CTCP(3, std::log(0.8));
+#else
+    g.CTCP(4, 0.8);
+#endif
+
+    vector<vID_t> vertices_answer = {4, 5, 6, 7, 8};
+
+    vector<vector<std::pair<vID_t, double>>> edges_answer = {
+      {},
+      {},
+      {},
+      {{5, 0.9}, {6, 1.0}, {7, 1.0}, {8, 0.9}},
+      {{4, 0.9}, {6, 0.9}, {7, 1.0}, {8, 1.0}},
+      {{4, 1.0}, {5, 0.9}, {7, 0.9}, {8, 1.0}},
+      {{4, 1.0}, {5, 1.0}, {6, 0.9}, {8, 0.9}},
+      {{4, 0.9}, {5, 1.0}, {6, 1.0}, {7, 0.9}}
+    };
+
+    test_assert_true(g.vertices == vertices_answer);
+    for (auto v : vertices_answer)
+    {
+        // cout << "v = " << v << ": ";
+        // for (auto [u, p] : g.getEdgesOf(v)) cout << u << "," << p << "\t";
+        // cout << endl;
+        test_assert_true(
+        compareSpanVector(g.getEdgesOf(v), toEdgeList(edges_answer[v - 1])));
+    }
+
+    // vID_t v = 4;
+}
+
+void test_subgraph() {}
 
 int main(int argc, char *argv[])
 {

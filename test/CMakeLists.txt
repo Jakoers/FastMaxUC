@@ -5,7 +5,7 @@ enable_testing()
 # --- edit zone begin ---
 set(test_items graph)
 
-set(graph_count 6)
+set(graph_count 7)
 # --- edit zone end ---
 
 foreach(test_item ${test_items})
