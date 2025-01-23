@@ -34,6 +34,7 @@ extern Timer decompTime;
 extern Timer heurDgnTime;
 extern Timer coloringTime;
 extern Timer heurColorTime;
+extern Timer edgeSortTime;
 extern Timer trussTime;
 
 extern Timer brchBndTime;

@@ -317,57 +317,10 @@ public:
     }
 
     std::pair<unsigned int, double> getTopTriangle(
-    vID_t u, vID_t v, double p, double tau) const;
-    //     {
-    //         assert(sortFlag == SortBy::VertexID);
-    // #if LOGPROB
-    //         tau -= p;
-    // #else
-    //         tau /= p;
-    // #endif
-    //         std::vector<double> triangles;
+    vID_t v, vID_t u, double p, double tau) const;
 
-    //         auto ut   = edges.begin() + begins[u];
-    //         auto vt   = edges.begin() + begins[v];
-    //         auto uend = ut + degrees[u];
-    //         auto vend = vt + degrees[v];
-    //         while (ut != uend && vt != vend)
-    //         {
-    //             if (ut->v < vt->v) ++ut;
-    //             else if (ut->v > vt->v) ++vt;
-    //             else
-    //             {
-    // #if LOGPROB
-    //                 if (auto curProb = ut->p + vt->p; curProb >= tau)
-    // #else
-    //                 if (auto curProb = ut->p * vt->p; curProb >= tau)
-    // #endif
-    //                     triangles.push_back(curProb);
-    //             }
-    //         }
-
-    //         sort(triangles.begin(), triangles.end(), std::greater());
-    //         unsigned int count = 0;
-    //         double       lowProb;
-    // #if LOGPROB
-    //         auto curProb = 0.0;
-    // #else
-    //         auto curProb = 1.0;
-    // #endif
-    //         for (auto tri : triangles)
-    //         {
-    // #if LOGPROB
-    //             curProb += tri;
-    // #else
-    //             curProb *= tri;
-    // #endif
-    //             if (curProb < tau) break;
-    //             lowProb = tri;
-    //             count++;
-    //         }
-
-    //         return {count, lowProb};
-    //     }
+    std::pair<unsigned int, double> getTopTriangle(vID_t v, vID_t u, double p,
+    double tau, unsigned int lb, std::vector<int> const &vNeighbors) const;
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph
@@ -412,10 +365,6 @@ public:
     void colorize(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
     void CTCP(unsigned int const k, double const tau);
-
-    unsigned int getEGOGraph(UncertainGraph &subg, vID_t const v,
-    double const tau, unsigned int const lowerbound, std::vector<bool> &buff,
-    std::vector<bool> const &visited) const;
 
     void sortEdges(SortBy const _sortFlag)
     {
@@ -527,4 +476,14 @@ extern Timer copyEdgeTime;
 extern Timer coPrueTime;
 extern Timer UBTime;
 extern Timer otherTime;
+
+extern Timer CTCP_oppo;
+extern Timer CTCP_vCal;
+extern Timer CTCP_eCal;
+extern Timer CTCP_chkE;
+extern Timer CTCP_updv;
+extern Timer CTCP_upde;
+extern Timer CTCP_reBd;
+extern Timer CTCP_topTri;
+extern Timer CTCP_probTri;
 } // namespace GraphNameSpace

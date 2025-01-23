@@ -5,6 +5,7 @@
 #include <unordered_map>
 #include <tuple>
 #include <cmath>
+#include <cstdlib>
 
 using namespace GraphNameSpace;
 
@@ -14,24 +15,22 @@ using std::vector;
 
 using std::sort;
 
-#include <iostream>
-
-#define ASSERT_WITH_VALUE(condition, it)                                      \
-    do {                                                                      \
-        if (!(condition))                                                     \
-        {                                                                     \
-            std::cerr << "Assertion failed: " #condition ", value: " << it->p \
-                      << std::endl;                                           \
-            std::abort();                                                     \
-        }                                                                     \
-    } while (false)
-
 // 如果是对数概率，那么概率比0大就是被删除
 // 如果是原概率，那么概率比0小就是被删除
 
+Timer GraphNameSpace::CTCP_oppo;
+Timer GraphNameSpace::CTCP_vCal;
+Timer GraphNameSpace::CTCP_eCal;
+Timer GraphNameSpace::CTCP_chkE;
+Timer GraphNameSpace::CTCP_updv;
+Timer GraphNameSpace::CTCP_upde;
+Timer GraphNameSpace::CTCP_reBd;
+Timer GraphNameSpace::CTCP_topTri;
+Timer GraphNameSpace::CTCP_probTri;
+
 static inline void deleteEdge(vector<edgeEle>::iterator it) { it->p = -it->p; }
 
-static inline bool isVaildEdge(vector<edgeEle>::const_iterator const &it)
+static inline bool isVaildEdge(vector<edgeEle>::const_iterator it)
 {
 #ifdef LOGPROB
     return std::signbit(it->p);
@@ -40,7 +39,7 @@ static inline bool isVaildEdge(vector<edgeEle>::const_iterator const &it)
 #endif
 }
 
-static inline bool isVaildEdge(edgeEle const &e)
+static inline bool isVaildEdge(edgeEle e)
 {
 #ifdef LOGPROB
     return std::signbit(e.p);
@@ -90,7 +89,7 @@ vID_t v, double tau, std::vector<bool> const &deleted, UncertainGraph const &g)
 }
 
 std::pair<unsigned int, double> UncertainGraph::getTopTriangle(
-vID_t u, vID_t v, double p, double tau) const
+vID_t v, vID_t u, double p, double tau) const
 {
     assert(sortFlag == SortBy::VertexID);
 #if LOGPROB
@@ -110,11 +109,7 @@ vID_t u, vID_t v, double p, double tau) const
         else if (!isVaildEdge(vt) || (ut->v > vt->v)) ++vt;
         else
         {
-#if LOGPROB
-            if (auto curProb = ut->p + vt->p; curProb >= tau)
-#else
-            if (auto curProb = ut->p * vt->p; curProb >= tau)
-#endif
+            if (auto curProb = pbMulti(ut->p, vt->p); curProb >= tau)
                 triangles.push_back(curProb);
             ++ut;
             ++vt;
@@ -131,11 +126,7 @@ vID_t u, vID_t v, double p, double tau) const
 #endif
     for (auto tri : triangles)
     {
-#if LOGPROB
-        curProb += tri;
-#else
-        curProb *= tri;
-#endif
+        curProb = pbMulti(curProb, tri);
         if (curProb < tau) break;
         lowProb = tri;
         count++;
@@ -144,11 +135,61 @@ vID_t u, vID_t v, double p, double tau) const
     return {count, lowProb};
 }
 
+std::pair<unsigned int, double> UncertainGraph::getTopTriangle(vID_t v, vID_t u,
+double p, double tau, unsigned int lb, vector<int> const &vNeighbors) const
+{
+    CTCP_topTri.start();
+    assert(sortFlag == SortBy::VertexID);
+#if LOGPROB
+    tau -= p;
+#else
+    tau /= p;
+#endif
+    std::vector<double> triangles;
+
+    for (auto e : getEdgesOf(u))
+    {
+        if (!isVaildEdge(e)) continue;
+        if (vNeighbors[e.v] == -1) continue;
+        auto f = *(edges.begin() + begins[v] + vNeighbors[e.v]);
+        if (!isVaildEdge(f)) continue;
+
+        if (auto p = pbMulti(e.p, f.p); p >= tau) triangles.push_back(p);
+    }
+
+    if (triangles.size() < lb)
+        return {0, -std::numeric_limits<double>::infinity()};
+    CTCP_probTri.start();
+    sort(triangles.begin(), triangles.end(), std::greater());
+    unsigned int count   = 0;
+    double       lowProb = std::numeric_limits<double>::infinity();
+#if LOGPROB
+    auto curProb = 0.0;
+#else
+    auto curProb = 1.0;
+#endif
+    for (auto tri : triangles)
+    {
+        curProb = pbMulti(curProb, tri);
+        if (curProb < tau) break;
+        lowProb = tri;
+        count++;
+    }
+
+    CTCP_probTri.stop();
+    CTCP_topTri.stop();
+    return {count, lowProb};
+}
+
 void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
 {
     assert(this->sortFlag == SortBy::VertexID);
-    vector<FakeInfo> fakeVert(this->V);
-    vector<FakeInfo> fakeEdge(this->edges.size());
+
+    // 避免调用构造函数
+    FakeInfo *fakeVert
+    = static_cast<FakeInfo *>((malloc(sizeof(FakeInfo) * this->V)));
+    FakeInfo *fakeEdge
+    = static_cast<FakeInfo *>((malloc(sizeof(FakeInfo) * this->edges.size())));
 
     auto const coreBound  = cliqueBound - 1;
     auto const trussBound = cliqueBound - 2;
@@ -161,8 +202,10 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
     // vector<bool> edgeInQueue(edges.size(), false);
     for (auto v : vertices) vertRemoved[v] = false;
 
+    CTCP_oppo.start();
     assert(edges.size() < std::numeric_limits<unsigned int>::max());
     vector<unsigned int> opposite(edges.size());
+
     {
         vector<unsigned int> curPos(V, 0U);
         for (auto v : vertices)
@@ -187,67 +230,49 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
             }
         }
     }
+    CTCP_oppo.stop();
 
+    CTCP_vCal.start();
     for (auto v : this->vertices)
         fakeVert[v] = getTopNeighbors_vID(v, tau, vertRemoved, *this);
+    CTCP_vCal.stop();
 
-    for (auto v : this->vertices)
+    auto updateVert = [&](vID_t v, double p)
     {
-        if (fakeVert[v].fakeDegree < coreBound) continue;
-        auto b = edges.begin() + begins[v];
-        auto e = b + degrees[v];
-        for (; b != e; b++)
+        if (vertRemoved[v]) return;
+        if (fakeVert[v].fakeProb > p) return;
+        fakeVert[v].fakeDegree--;
+        if (fakeVert[v].fakeDegree >= coreBound) return;
+        fakeVert[v] = getTopNeighbors_vID(v, tau, vertRemoved, *this);
+        if (fakeVert[v].fakeDegree < coreBound)
         {
-            // auto &cur = *b;
-            auto u = b->v;
-            if (u < v) continue;
-            auto offset      = b - edges.begin();
-            fakeEdge[offset] = getTopTriangle(v, u, b->p, tau);
-            if (fakeEdge[offset].fakeDegree < trussBound)
-            {
-                queueEdge.push({v, offset});
-                deleteEdge(b);
-                deleteEdge(edges.begin() + opposite[offset]);
-
-                if (auto [d, p] = fakeVert[v]; p <= b->p && d >= coreBound)
-                {
-                    fakeVert[v].fakeDegree--;
-                    if (fakeVert[v].fakeDegree < coreBound)
-                        fakeVert[v]
-                        = getTopNeighbors_vID(v, tau, vertRemoved, *this);
-                    if (fakeVert[v].fakeDegree < coreBound)
-                    {
-                        vertRemoved[v] = true;
-                        queueVert.push(v);
-                    }
-                }
-                if (auto [d, p] = fakeVert[u]; p <= b->p && d >= coreBound)
-                {
-                    fakeVert[u].fakeDegree--;
-                    if (fakeVert[u].fakeDegree < coreBound)
-                        fakeVert[u]
-                        = getTopNeighbors_vID(u, tau, vertRemoved, *this);
-                    if (fakeVert[u].fakeDegree < coreBound)
-                    {
-                        vertRemoved[u] = true;
-                        queueVert.push(u);
-                    }
-                }
-            }
+            vertRemoved[v] = true;
+            queueVert.push(v);
         }
-    }
+    };
 
+    /**
+     * @brief 三角形uvw，边u,v被删除，要检查边v,w。
+     *
+     * @param it 边v,w
+     * @param cur 边v,u
+     * @param that 边u,w
+     */
     auto checkEdge
     = [&](vID_t v, vector<edgeEle>::iterator it, vector<edgeEle>::iterator cur,
       vector<edgeEle>::iterator that) -> void
     {
+        if (vertRemoved[v]) return;
+        if (vertRemoved[it->v]) return;
         if (!isVaildEdge(it)) return;
-        auto u = it->v;
-        // 保持 v 指向 u，则即 v<u
-        if (u < v)
+        CTCP_chkE.start();
+        // auto u = cur->v;
+        auto w = it->v;
+        // 保持 v 指向 w，则即 v<w
+        if (w < v)
         {
             it = edges.begin() + opposite[it - edges.begin()];
-            std::swap(v, u);
+            std::swap(v, w);
         }
         auto curOffset = it - edges.begin();
         if (pbMulti(getRealProb(cur->p), getRealProb(that->p))
@@ -256,53 +281,64 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
             auto &fakePos = fakeEdge[curOffset];
             if (fakePos.fakeDegree != 0) fakePos.fakeDegree--;
             if (fakePos.fakeDegree < trussBound)
-                fakePos = getTopTriangle(v, u, it->p, tau);
+                fakePos = getTopTriangle(v, w, it->p, tau);
             if (fakePos.fakeDegree < trussBound)
             {
                 queueEdge.emplace(v, curOffset);
                 auto jt = edges.begin() + opposite[it - edges.begin()];
-                assert(isVaildEdge(it));
                 assert(isVaildEdge(jt));
 
                 auto edgeProb = it->p;
 
-                // TODO: 更新顶点伪度数！
                 deleteEdge(it);
                 deleteEdge(jt);
 
-                if (auto [d, p] = fakeVert[v]; d >= coreBound && p <= edgeProb)
-                {
-                    fakeVert[v].fakeDegree--;
-                    if (fakeVert[v].fakeDegree < coreBound)
-                        fakeVert[v]
-                        = getTopNeighbors_vID(v, tau, vertRemoved, *this);
-                    if (fakeVert[v].fakeDegree < coreBound)
-                    {
-                        vertRemoved[v] = true;
-                        queueVert.push(v);
-                    }
-                }
-                if (auto [d, p] = fakeVert[u]; d >= coreBound && p <= edgeProb)
-                {
-                    fakeVert[u].fakeDegree--;
-                    if (fakeVert[u].fakeDegree < coreBound)
-                        fakeVert[u]
-                        = getTopNeighbors_vID(u, tau, vertRemoved, *this);
-                    if (fakeVert[u].fakeDegree < coreBound)
-                    {
-                        vertRemoved[u] = true;
-                        queueVert.push(u);
-                    }
-                }
-
-                assert(!isVaildEdge(it));
-                assert(!isVaildEdge(jt));
+                updateVert(v, edgeProb);
+                updateVert(w, edgeProb);
             }
         }
+        CTCP_chkE.stop();
     };
+
+    CTCP_eCal.start();
+    vector<int> vNeighbors(V, -1);
+    for (auto v : this->vertices)
+    {
+        if (vertRemoved[v]) continue;
+
+        for (auto i = 0; auto e : getEdgesOf(v)) vNeighbors[e.v] = i++;
+
+        auto b = edges.begin() + begins[v];
+        auto e = b + degrees[v];
+        for (; b != e; b++)
+        {
+            auto u = b->v;
+            if (u < v) continue;
+            if (vertRemoved[u]) continue;
+            auto offset = b - edges.begin();
+            fakeEdge[offset]
+            = getTopTriangle(v, u, b->p, tau, trussBound, vNeighbors);
+            if (fakeEdge[offset].fakeDegree < trussBound)
+            {
+                queueEdge.push({v, offset});
+                deleteEdge(b);
+                deleteEdge(edges.begin() + opposite[offset]);
+
+                // TODO: 更新前面已计算的边
+
+                updateVert(v, b->p);
+                updateVert(u, b->p);
+                if (vertRemoved[v]) break;
+            }
+        }
+
+        for (auto e : getEdgesOf(v)) vNeighbors[e.v] = -1;
+    }
+    CTCP_eCal.stop();
 
     while (!queueVert.empty() && !queueEdge.empty())
     {
+        CTCP_upde.start();
         while (!queueEdge.empty())
         {
             auto [v, offset] = queueEdge.front();
@@ -332,33 +368,19 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
                 vt++;
             }
         }
+        CTCP_upde.stop();
 
+        CTCP_updv.start();
         while (!queueVert.empty())
         {
             auto v = queueVert.front();
             queueVert.pop();
-            // fakeVert[v] = getTopNeighbors_vID(v, tau, vertRemoved, *this);
-            // if (fakeVert[v].fakeDegree >= coreBound) continue;
+            // fakeVert[v] = getTopNeighbors_vID(v, tau, vertRemoved,
+            // *this); if (fakeVert[v].fakeDegree >= coreBound) continue;
             // vertRemoved[v] = true;
             assert(
             getTopNeighbors_vID(v, tau, vertRemoved, *this).first < coreBound);
-            for (auto e : getEdgesOf(v))
-            {
-                if (vertRemoved[e.v]) continue;
-                // if (fakeVert[e.v].fakeDegree < coreBound) continue;
-                if (fakeVert[e.v].fakeProb <= e.p)
-                {
-                    fakeVert[e.v].fakeDegree--;
-                    if (fakeVert[e.v].fakeDegree < coreBound)
-                        fakeVert[e.v]
-                        = getTopNeighbors_vID(e.v, tau, vertRemoved, *this);
-                    if (fakeVert[e.v].fakeDegree < coreBound)
-                    {
-                        vertRemoved[e.v] = true;
-                        queueVert.push(e.v);
-                    }
-                }
-            }
+            for (auto e : getEdgesOf(v)) updateVert(e.v, e.p);
 
             auto vb = edges.begin() + begins[v];
             auto ve = vb + degrees[v];
@@ -387,16 +409,19 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
                 }
             }
         }
+        CTCP_updv.stop();
     }
+
+    free(fakeVert);
+    free(fakeEdge);
 
     reBuild(vertRemoved);
 }
 
 void UncertainGraph::reBuild(vector<bool> const &vertRemoved)
 {
+    CTCP_reBd.start();
     std::erase_if(vertices, [&](vID_t v) { return vertRemoved[v]; });
-    // assert(std::find(vertices.begin(), vertices.end(), 4328) ==
-    // vertices.end());
 
     unsigned int curPos = 0;
     for (vID_t v = 0; v < V; v++)
@@ -419,5 +444,6 @@ void UncertainGraph::reBuild(vector<bool> const &vertRemoved)
     }
 
     edges.resize(curPos);
+    CTCP_reBd.stop();
     return;
 }

@@ -43,7 +43,7 @@ void printClkProp(string_view const key, Timer s, Timer t)
     cout << std::scientific;
 }
 
-void printTimeInfo()
+void printTimeInfo(algoType type)
 {
     auto fs = osFmtState(cout);
     cout << std::scientific << std::setprecision(2);
@@ -57,7 +57,20 @@ void printTimeInfo()
     printClkProp("HeurDegen", heurDgnTime, PreProTime);
     printClkProp("colorize", coloringTime, PreProTime);
     printClkProp("HeurColor", heurColorTime, PreProTime);
-    printClkProp("EdgeSort", trussTime, PreProTime);
+    printClkProp("EdgeSort", edgeSortTime, PreProTime);
+    if (type == algoType::truss)
+    {
+        printClkProp("TrussTime", trussTime, PreProTime);
+        printClkProp("\topposite", CTCP_oppo, trussTime);
+        printClkProp("\tVertsinit", CTCP_vCal, trussTime);
+        printClkProp("\tEdgesInit", CTCP_eCal, trussTime);
+        printClkProp("\t\ttopTriangle", CTCP_topTri, CTCP_eCal);
+        printClkProp("\t\tprobTriangle", CTCP_probTri, CTCP_eCal);
+        printClkProp("\tcheckEdge", CTCP_chkE, trussTime);
+        printClkProp("\tupdateE", CTCP_upde, trussTime);
+        printClkProp("\tupdateV", CTCP_updv, trussTime);
+        printClkProp("\treBuild", CTCP_reBd, trussTime);
+    }
     cout << "\n------";
     printClkProp("Branch&Bound", brchBndTime, totalTime);
     printClkProp("helperInit", helperInit, brchBndTime);
@@ -194,7 +207,7 @@ int main(int argc, char *argv[])
          << "\n";
 
     printCliqueInfo(clique, g);
-    printTimeInfo();
+    printTimeInfo(algotype);
 
     if (g.topCoreNumber.size() == g.V)
         cout << "maximum core number: " << g.maxCoreNumber << "\n";

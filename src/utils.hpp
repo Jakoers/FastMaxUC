@@ -172,12 +172,12 @@ struct FakeInfo
     double       fakeProb;
 
 #ifdef LOGPROB
-    FakeInfo() :
+    constexpr FakeInfo() :
     fakeDegree(0), fakeProb(-std::numeric_limits<double>::infinity())
     {
     }
 #else
-    FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
+    constexpr FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
 #endif
 
     FakeInfo(unsigned int d, double p) : fakeDegree(d), fakeProb(p) {}

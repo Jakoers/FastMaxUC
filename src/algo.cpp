@@ -23,6 +23,7 @@ Timer decompTime;
 Timer heurDgnTime;
 Timer coloringTime;
 Timer heurColorTime;
+Timer edgeSortTime;
 Timer trussTime;
 Timer brchBndTime;
 Timer updateTime;
@@ -635,16 +636,19 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
     }
     heurColorTime.stop();
 
-    trussTime.start();
+    edgeSortTime.start();
     g.sortEdges(UncertainGraph::SortBy::VertexID);
+    edgeSortTime.stop();
 
+    trussTime.start();
     if (algotype == algoType::truss)
     {
         // g.toTopKtauTruss(lowerbound - 2, tau);
         g.CTCP(lowerbound, tau);
     }
-    verticeSize_beforeBB = g.vertices.size();
     trussTime.stop();
+    verticeSize_beforeBB = g.vertices.size();
+
     PreProTime.stop();
     brchBndTime.start();
     if (g.vertices.size() < lowerbound)
