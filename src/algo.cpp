@@ -603,6 +603,13 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
     auto degenOrder = g.topKCoreDecompose(lowerbound - 1, tau, g.vertices);
     decompTime.stop();
 
+    if (g.maxCoreNumber + 1 == HeurSize)
+    {
+        PreProTime.stop();
+        return vector<vID_t>(
+        maximumKTauClique.begin(), maximumKTauClique.end());
+    }
+
     heurDgnTime.start();
     // TODO: 每次core、truss生成后重新计算candidate
     for (auto it = degenOrder.rbegin();
@@ -623,6 +630,13 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
     }
     heurDgnTime.stop();
 
+    if (g.maxCoreNumber + 1 == HeurSize)
+    {
+        PreProTime.stop();
+        return vector<vID_t>(
+        maximumKTauClique.begin(), maximumKTauClique.end());
+    }
+
     coloringTime.start();
     g.colorize(degenOrder, lowerbound - 1);
     coloringTime.stop();
@@ -635,6 +649,13 @@ vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
         maximumKTauClique = std::move(h);
     }
     heurColorTime.stop();
+
+    if (g.maxCoreNumber + 1 == HeurSize)
+    {
+        PreProTime.stop();
+        return vector<vID_t>(
+        maximumKTauClique.begin(), maximumKTauClique.end());
+    }
 
     edgeSortTime.start();
     g.sortEdges(UncertainGraph::SortBy::VertexID);
