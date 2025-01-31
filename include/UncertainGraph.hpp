@@ -19,6 +19,16 @@ namespace GraphNameSpace
 
 using vID_t = unsigned int;
 
+using prob_t = double;
+
+#if LOGPROB
+constexpr prob_t const PROB0 = -std::numeric_limits<prob_t>::infinity();
+constexpr prob_t const PROB1 = -0.0;
+#else
+constexpr prob_t const PROB0 = 0.0;
+constexpr prob_t const PROB1 = 1.0;
+#endif
+
 /**
  * @brief 完成两个概率p1和p2的乘法。针对LOGPROB进行了适配
  *
@@ -26,7 +36,7 @@ using vID_t = unsigned int;
  * @param p2 概率
  * @return double p1*p2，如果是对数概率则是p1+p2
  */
-inline double pbMulti(double p1, double p2)
+inline prob_t pbMul(prob_t p1, prob_t p2)
 {
 #if LOGPROB
     return p1 + p2;
@@ -35,10 +45,26 @@ inline double pbMulti(double p1, double p2)
 #endif
 }
 
+/**
+ * @brief 完成两个概率p1和p2的除法。针对LOGPROB进行了适配
+ *
+ * @param p1 概率
+ * @param p2 概率
+ * @return double p1/p2，如果是对数概率则是p1-p2
+ */
+inline prob_t pbDiv(prob_t p1, prob_t p2)
+{
+#if LOGPROB
+    return p1 - p2;
+#else
+    return p1 / p2;
+#endif
+}
+
 struct edgeEle
 {
     vID_t  v;
-    double p;
+    prob_t p;
 
     // bool operator<(edgeEle const &rhs) const noexcept
     // {
@@ -102,6 +128,92 @@ public:
         VertexID
     };
 
+    class edge_iterator
+    {
+    public:
+        edge_iterator(std::vector<edgeEle>::iterator begin, size_t size) :
+        cur(begin), end(begin + size)
+        {
+        }
+
+        auto &operator++()
+        {
+            assert(cur != end);
+            ++cur;
+            return *this;
+        }
+
+        auto operator++(int)
+        {
+            assert(cur != end);
+            auto tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
+        auto &operator*() { return *cur; }
+
+        auto operator->() { return &(*cur); }
+
+        auto operator-(std::vector<edgeEle>::iterator rhs) const
+        {
+            return cur - rhs;
+        }
+
+        auto operator-(edge_iterator rhs) const { return cur - rhs.cur; }
+
+        operator bool() const { return cur != end; }
+
+        operator std::vector<edgeEle>::iterator() const { return cur; }
+
+    private:
+        std::vector<edgeEle>::iterator cur;
+        std::vector<edgeEle>::iterator end;
+    };
+
+    class edge_const_iterator
+    {
+    public:
+        edge_const_iterator(std::vector<edgeEle>::const_iterator begin,
+        size_t size) : cur(begin), end(begin + size)
+        {
+        }
+
+        auto &operator++()
+        {
+            assert(cur != end);
+            ++cur;
+            return *this;
+        }
+
+        auto operator++(int)
+        {
+            assert(cur != end);
+            auto tmp = *this;
+            ++(*this);
+            return tmp;
+        }
+
+        auto &operator*() const { return *cur; }
+
+        auto operator->() const { return &(*cur); }
+
+        auto operator-(std::vector<edgeEle>::const_iterator rhs) const
+        {
+            return cur - rhs;
+        }
+
+        auto operator-(edge_const_iterator rhs) const { return cur - rhs.cur; }
+
+        operator bool() const { return cur != end; }
+
+        operator std::vector<edgeEle>::const_iterator() const { return cur; }
+
+    private:
+        std::vector<edgeEle>::const_iterator cur;
+        std::vector<edgeEle>::const_iterator end;
+    };
+
     vID_t V;
 
     std::vector<vID_t>   vertices;
@@ -138,6 +250,16 @@ public:
     auto getEdgesOf(vID_t v) const
     {
         return std::span<edgeEle const>(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf_it(vID_t v)
+    {
+        return edge_iterator(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf_it(vID_t v) const
+    {
+        return edge_const_iterator(edges.begin() + begins[v], degrees[v]);
     }
 
     void induceByVertice(std::vector<vID_t> &&verticesRemain)
@@ -316,11 +438,11 @@ public:
         return {d, lowProb};
     }
 
-    std::pair<unsigned int, double> getTopTriangle(
-    vID_t v, vID_t u, double p, double tau) const;
-
     std::pair<unsigned int, double> getTopTriangle(vID_t v, vID_t u, double p,
-    double tau, unsigned int lb, std::vector<int> const &vNeighbors) const;
+    double tau, std::vector<bool> const &vertRemoved) const;
+
+    std::pair<unsigned int, double> getTopTriangle(vID_t u, double p,
+    double tau, unsigned int lb, std::vector<prob_t> const &vNeighbors) const;
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph
