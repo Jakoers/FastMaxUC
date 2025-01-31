@@ -65,10 +65,10 @@ void printTimeInfo(algoType type)
         printClkProp("\tVertsinit", CTCP_vCal, trussTime);
         printClkProp("\tEdgesInit", CTCP_eCal, trussTime);
         printClkProp("\t\ttopTriangle", CTCP_topTri, CTCP_eCal);
-        printClkProp("\t\tprobTriangle", CTCP_probTri, CTCP_eCal);
+        printClkProp("\t\t\tprobTriangle", CTCP_probTri, CTCP_topTri);
         printClkProp("\tcheckEdge", CTCP_chkE, trussTime);
         printClkProp("\tupdateE", CTCP_upde, trussTime);
-        printClkProp("\tupdateV", CTCP_updv, trussTime);
+        // printClkProp("\tupdateV", CTCP_updv, trussTime);
         printClkProp("\treBuild", CTCP_reBd, trussTime);
     }
     cout << "\n------";
