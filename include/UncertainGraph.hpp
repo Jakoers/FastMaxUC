@@ -133,6 +133,92 @@ struct EdgeEle_equal
     }
 };
 
+class edge_iterator
+{
+public:
+    edge_iterator(std::vector<edgeEle>::iterator begin, size_t size) :
+    cur(begin), end(begin + size)
+    {
+    }
+
+    auto &operator++()
+    {
+        assert(cur != end);
+        ++cur;
+        return *this;
+    }
+
+    auto operator++(int)
+    {
+        assert(cur != end);
+        auto tmp = *this;
+        ++(*this);
+        return tmp;
+    }
+
+    auto &operator*() { return *cur; }
+
+    auto operator->() { return &(*cur); }
+
+    auto operator-(std::vector<edgeEle>::iterator rhs) const
+    {
+        return cur - rhs;
+    }
+
+    auto operator-(edge_iterator rhs) const { return cur - rhs.cur; }
+
+    operator bool() const { return cur != end; }
+
+    operator std::vector<edgeEle>::iterator() const { return cur; }
+
+private:
+    std::vector<edgeEle>::iterator cur;
+    std::vector<edgeEle>::iterator end;
+};
+
+class edge_const_iterator
+{
+public:
+    edge_const_iterator(std::vector<edgeEle>::const_iterator begin,
+    size_t size) : cur(begin), end(begin + size)
+    {
+    }
+
+    auto &operator++()
+    {
+        assert(cur != end);
+        ++cur;
+        return *this;
+    }
+
+    auto operator++(int)
+    {
+        assert(cur != end);
+        auto tmp = *this;
+        ++(*this);
+        return tmp;
+    }
+
+    auto &operator*() const { return *cur; }
+
+    auto operator->() const { return &(*cur); }
+
+    auto operator-(std::vector<edgeEle>::const_iterator rhs) const
+    {
+        return cur - rhs;
+    }
+
+    auto operator-(edge_const_iterator rhs) const { return cur - rhs.cur; }
+
+    operator bool() const { return cur != end; }
+
+    operator std::vector<edgeEle>::const_iterator() const { return cur; }
+
+private:
+    std::vector<edgeEle>::const_iterator cur;
+    std::vector<edgeEle>::const_iterator end;
+};
+
 class UncertainGraph
 {
     friend UncertainGraph readFromFile(std::string_view filename);
@@ -144,92 +230,6 @@ public:
     {
         Probability,
         VertexID
-    };
-
-    class edge_iterator
-    {
-    public:
-        edge_iterator(std::vector<edgeEle>::iterator begin, size_t size) :
-        cur(begin), end(begin + size)
-        {
-        }
-
-        auto &operator++()
-        {
-            assert(cur != end);
-            ++cur;
-            return *this;
-        }
-
-        auto operator++(int)
-        {
-            assert(cur != end);
-            auto tmp = *this;
-            ++(*this);
-            return tmp;
-        }
-
-        auto &operator*() { return *cur; }
-
-        auto operator->() { return &(*cur); }
-
-        auto operator-(std::vector<edgeEle>::iterator rhs) const
-        {
-            return cur - rhs;
-        }
-
-        auto operator-(edge_iterator rhs) const { return cur - rhs.cur; }
-
-        operator bool() const { return cur != end; }
-
-        operator std::vector<edgeEle>::iterator() const { return cur; }
-
-    private:
-        std::vector<edgeEle>::iterator cur;
-        std::vector<edgeEle>::iterator end;
-    };
-
-    class edge_const_iterator
-    {
-    public:
-        edge_const_iterator(std::vector<edgeEle>::const_iterator begin,
-        size_t size) : cur(begin), end(begin + size)
-        {
-        }
-
-        auto &operator++()
-        {
-            assert(cur != end);
-            ++cur;
-            return *this;
-        }
-
-        auto operator++(int)
-        {
-            assert(cur != end);
-            auto tmp = *this;
-            ++(*this);
-            return tmp;
-        }
-
-        auto &operator*() const { return *cur; }
-
-        auto operator->() const { return &(*cur); }
-
-        auto operator-(std::vector<edgeEle>::const_iterator rhs) const
-        {
-            return cur - rhs;
-        }
-
-        auto operator-(edge_const_iterator rhs) const { return cur - rhs.cur; }
-
-        operator bool() const { return cur != end; }
-
-        operator std::vector<edgeEle>::const_iterator() const { return cur; }
-
-    private:
-        std::vector<edgeEle>::const_iterator cur;
-        std::vector<edgeEle>::const_iterator end;
     };
 
     vID_t V;
@@ -599,6 +599,16 @@ public:
     auto getEdgesOf(vID_t v) const
     {
         return std::span<edgeEle const>(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf_it(vID_t v)
+    {
+        return edge_iterator(edges.begin() + begins[v], degrees[v]);
+    }
+
+    auto getEdgesOf_it(vID_t v) const
+    {
+        return edge_const_iterator(edges.begin() + begins[v], degrees[v]);
     }
 
 private:
