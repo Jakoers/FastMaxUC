@@ -61,6 +61,24 @@ inline prob_t pbDiv(prob_t p1, prob_t p2)
 #endif
 }
 
+inline prob_t pbPow(prob_t p, unsigned int exp)
+{
+#if LOGPROB
+    return p * exp;
+#else
+    auto result  = PROB1;
+    auto multier = p;
+    while (exp)
+    {
+        if (exp & 1) result = pbMul(result, multier);
+        multier   = pbMul(multier, multier);
+        exp     >>= 1;
+    }
+    return result;
+
+#endif
+}
+
 struct edgeEle
 {
     vID_t  v;

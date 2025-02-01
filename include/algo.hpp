@@ -2,7 +2,6 @@
 #include "UncertainGraph.hpp"
 #include "Timer.hpp"
 
-
 #include <ctime>
 #include <unordered_set>
 
@@ -18,7 +17,7 @@ enum class algoType : int
 struct CanSetEle
 {
     vID_t  vertex;
-    double prob;
+    prob_t prob;
 };
 
 using CanSet_t     = std::vector<CanSetEle>;
