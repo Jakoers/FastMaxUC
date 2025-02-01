@@ -71,20 +71,20 @@ double target, size_t remain, subUG const &g)
 {
     newCan.clear();
 
-    auto et    = g.edges.begin() + g.begins[v];
-    auto etend = et + g.degrees[v];
+    auto et = g.getEdgesOf_it(v);
     assert(remain < g.probCoff.size());
-    target -= g.probCoff[remain - 1];
 
-    for (auto ct = can.begin(); ct != can.end() && et != etend;)
+    target = pbDiv(target, g.probCoff[remain - 1]);
+
+    for (auto ct = can.begin(); ct != can.end() && et;)
     {
         // assert(et->p <= 0.0);
         if (et->v < ct->vertex) et++;
         else if (et->v > ct->vertex) ct++;
         else
         {
-            if (auto prob = pbMul(et->p, ct->prob);
-            pbMul(prob, pbPow(g.maxProb[et->v], remain - 1)) >= target)
+            auto prob = pbMul(et->p, ct->prob);
+            if (pbMul(prob, pbPow(g.maxProb[et->v], remain - 1)) >= target)
                 newCan.emplace_back(ct->vertex, prob);
             et++;
             ct++;
