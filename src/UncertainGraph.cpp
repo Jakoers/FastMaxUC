@@ -1,4 +1,3 @@
-#include "config.h"
 #include "UncertainGraph.hpp"
 #include "prob.hpp"
 #include "utils.hpp"

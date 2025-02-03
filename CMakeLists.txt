@@ -19,15 +19,6 @@ set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
-option(LOGPROB "USE_LOGPROB" ON)
-if(LOGPROB)
-    set(USE_LOGPROB 1)
-else()
-    set(USE_LOGPROB 0)
-endif()
-
-configure_file(${SOURCE_DIR}/config.h.in ${INCLUDE_DIR}/config.h @ONLY)
-
 add_library(Prob_t INTERFACE ${INCLUDE_DIR}/prob.hpp)
 if(LOGPROB)
     target_link_libraries(Prob_t INTERFACE m)

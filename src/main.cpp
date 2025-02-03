@@ -1,4 +1,3 @@
-#include "config.h"
 #include "algo.hpp"
 #include "utils.hpp"
 
@@ -142,6 +141,10 @@ int main(int argc, char *argv[])
         return -1;
     }
 
+    auto      curTime = time(NULL);
+    struct tm curTimeStruct_s;
+    auto      curTimeStruct = localtime_r(&curTime, &curTimeStruct_s);
+
     readGraphTimer.start();
     auto g = readFromFile(argv[1]);
     readGraphTimer.stop();
@@ -186,9 +189,6 @@ int main(int argc, char *argv[])
     // auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
     sort(clique.begin(), clique.end());
 
-    auto      curTime = time(NULL);
-    struct tm curTimeStruct_s;
-    auto      curTimeStruct = localtime_r(&curTime, &curTimeStruct_s);
     if constexpr (isCSV)
     {
         auto filePath = string_view(argv[1]);

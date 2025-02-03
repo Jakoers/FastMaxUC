@@ -1,4 +1,3 @@
-#include "config.h"
 #include "algo.hpp"
 
 // #include <algorithm>

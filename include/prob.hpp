@@ -1,11 +1,12 @@
 #ifndef PROB_EF8A5674_E994_482E_B09D_C7A67036B4D3
 #define PROB_EF8A5674_E994_482E_B09D_C7A67036B4D3
 
-#include "config.h"
 #include <cmath>
 #include <numeric>
 #include <cassert>
 #include <ostream>
+
+#define LOGPROB 1
 
 namespace GraphNameSpace
 {
@@ -158,7 +159,7 @@ inline prob_t double2Prob(double p)
     if (p == 1.0) return prob_t(-0.0);
     else return prob_t(std::log(p));
 #else
-    return prob_t(p, true);
+    return prob_t(p);
 #endif
 }
 
