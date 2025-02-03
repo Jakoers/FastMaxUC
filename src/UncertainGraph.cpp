@@ -2,7 +2,8 @@
 #include "prob.hpp"
 #include "utils.hpp"
 
-#include <stdio.h>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
 
 #include <tuple>
@@ -217,22 +218,20 @@ void UncertainGraph::toTopKTauCore(size_t k, prob_t tau)
 vector<vID_t> UncertainGraph::topKCoreDecompose(
 unsigned int k, prob_t tau, vector<vID_t> &vertices)
 {
-    // TODO: 套FakeInfo
-    vector<unsigned int> fakeDegree(V);
-    vector<prob_t>       fakeProb(V, PROB0);
-    vector<bool>         deleted(V, true);
+    FakeInfo *fakeVert = static_cast<FakeInfo *>(malloc(sizeof(FakeInfo) * V));
+    vector<bool> deleted(V, true);
     topCoreNumber = vector<unsigned int>(V);
 
     auto maxDegree = 0U;
     for (auto v : vertices) deleted[v] = false;
     for (auto v : vertices)
     {
-        std::tie(fakeDegree[v], fakeProb[v]) = getTopNeighbors(v, tau, deleted);
-        maxDegree = std::max(maxDegree, fakeDegree[v]);
+        fakeVert[v] = getTopNeighbors(v, tau, deleted);
+        maxDegree   = std::max(maxDegree, fakeVert[v].fakeDegree);
     }
 
     LayerHeap<vID_t> lHeap(V, maxDegree);
-    for (auto v : vertices) lHeap.insert(v, fakeDegree[v]);
+    for (auto v : vertices) lHeap.insert(v, fakeVert[v].fakeDegree);
 
     vector<vID_t> degeneracyOrder;
     degeneracyOrder.reserve(vertices.size());
@@ -252,8 +251,7 @@ unsigned int k, prob_t tau, vector<vID_t> &vertices)
                 if (fd > coreNum)
                 {
                     lHeap.insert(v, fd);
-                    fakeDegree[v] = fd;
-                    fakeProb[v]   = fp;
+                    fakeVert[v] = {fd, fp};
                     continue;
                 }
             }
@@ -265,14 +263,15 @@ unsigned int k, prob_t tau, vector<vID_t> &vertices)
             for (auto [u, p] : getEdgesOf(v))
             {
                 if (deleted[u]) continue;
-                if (fakeDegree[u] > coreNum && p >= fakeProb[u])
+                if (auto [fd, fp] = fakeVert[u]; fd > coreNum && p >= fp)
                 {
-                    lHeap.move(u, true, fakeDegree[u], fakeDegree[u] - 1);
-                    fakeDegree[u]--;
+                    lHeap.move(u, true, fd, fd - 1);
+                    fakeVert[u].fakeDegree--;
                 }
             }
         }
     }
+    free(fakeVert);
     return degeneracyOrder;
 }
 

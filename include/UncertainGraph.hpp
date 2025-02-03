@@ -555,15 +555,6 @@ struct FakeInfo
     unsigned int fakeDegree;
     prob_t       fakeProb;
 
-    // #ifdef LOGPROB
-    //     constexpr FakeInfo() :
-    //     fakeDegree(0), fakeProb(-std::numeric_limits<double>::infinity())
-    //     {
-    //     }
-    // #else
-    //     constexpr FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
-    // #endif
-
     FakeInfo(decltype(fakeDegree) d, decltype(fakeProb) p) :
     fakeDegree(d), fakeProb(p)
     {
