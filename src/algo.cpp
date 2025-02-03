@@ -66,6 +66,16 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
     return newCan;
 }
 
+/**
+ * @brief
+ *
+ * @param can
+ * @param newCan
+ * @param v
+ * @param target
+ * @param remain 还需要从可选集中选出的点数
+ * @param g
+ */
 void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan, vID_t v,
 double target, size_t remain, subUG const &g)
 {
@@ -138,6 +148,39 @@ CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
     auto           n = g.maxColor + 1;
     vector<prob_t> colorMaxProb(n, PROB0);
     for (auto [u, p] : candidate)
+    {
+        auto c          = g.colorNum[u];
+        colorMaxProb[c] = std::max(colorMaxProb[c], p);
+    }
+    std::nth_element(colorMaxProb.begin(), colorMaxProb.begin() + expected,
+    colorMaxProb.end(), [](double a, double b) { return a > b; });
+    if (colorMaxProb[expected - 1] < tau) return false;
+
+    auto curProb = colorMaxProb[0];
+    for (auto i = 1U; i < expected; i++)
+        curProb = pbMul(curProb, colorMaxProb[i]);
+
+    return pbMul(curProb, g.probCoff[expected]) >= tau;
+}
+
+/**
+ * @brief 根据color估计可选集的上界是否达到expected
+ * 从可选集中选出的expected-clique内部概率与连接到已选集的概率之积不超过tau
+ *
+ * @param pc
+ * @param tau 概率限制。
+ * @param g
+ * @param expected
+ * @return true 可选集的上界不小于expected
+ * @return false
+ */
+bool colorUpperBound(
+PartCand const &pc, double tau, subUG &g, unsigned long expected)
+{
+    auto           n = g.maxColor + 1;
+    vector<prob_t> colorMaxProb(n, PROB0);
+    // 每种颜色最多只能选一个点组成clique
+    for (auto [u, p] : pc.getCandidate())
     {
         auto c          = g.colorNum[u];
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
@@ -325,85 +368,110 @@ Timer brchUpdate;
 Timer brchNewAns;
 Timer brchBound;
 
-verticeSet_t branch(verticeSet_t &partial, double curProb, CanSet_t &candidate,
-size_t lowerbound, double tau, subUG &g, unsigned int ub)
+verticeSet_t branch(PartCand &pc, double curProb, unsigned int lb, double tau,
+subUG &g, unsigned int ub)
 {
     ++iteration;
-    CanSet_t     newCand;
     verticeSet_t maximumClique;
 
-    // auto sizeUpperBound = partial.size() + candidate.size();
-    auto sizeLowerBound = lowerbound - std::min(partial.size(), lowerbound - 1);
+    auto sizeLowerBound = lb - std::min(pc.getPartialSize(), lb - 1);
     brchOrder.start();
-    vector<size_t> order(candidate.size());
-    std::iota(order.begin(), order.end(), 0UL);
-    std::sort(order.begin(), order.end(), [&candidate, &g](size_t a, size_t b)
+    auto order = pc.getCandVert();
+    std::sort(order.begin(), order.end(), [&g](vID_t a, vID_t b)
     {
-        return g.degrees[candidate[a].vertex] > g.degrees[candidate[b].vertex];
+        auto da = g.degrees[a];
+        auto db = g.degrees[b];
+        if (da == db) return a > b;
+        else return g.degrees[a] > g.degrees[b];
     });
     brchOrder.stop();
+    auto upperState = pc.saveState();
 
     // while (!candidate.empty() && sizeUpperBound >= lowerbound)
-    auto newPariSize = partial.size() + 1;
+    // 从可选集中放入一个点后，仍需要从可选集选出的顶点数
+    auto remain = lb - std::min(lb - 1, pc.getPartialSize() + 1);
     while (order.size() >= sizeLowerBound)
     {
         brchUpdate.start();
-        auto [v, p]                  = candidate[order.back()];
-        candidate[order.back()].prob = -std::numeric_limits<double>::infinity();
+        auto v = order.back();
         order.pop_back();
+        assert(g.coreNum[v] + 1 >= lb);
 
         verticeSet_t nc;
-        auto         newProb = pbMul(curProb, p);
-        updateCandidate_linary(candidate, newCand, v, pbDiv(tau, newProb),
-        lowerbound - std::min(lowerbound - 1, partial.size() + 1), g);
-        brchUpdate.stop();
-        if (newCand.size() == 0)
+
+        // 将v拉入部分集后部分集的概率
+        auto newProb  = pbMul(curProb, pc.getVertProb(v));
+        auto oldState = pc.saveState();
+
+        pc.addToPart(v, g.getEdgesOf(v), pbDiv(tau, newProb));
+        if (pc.getCandidateSize() >= remain)
         {
-            if (partial.size() + 1 < lowerbound) continue;
+            // max candidate probability
+            auto mcp = pc.getMaxCandProb();
+
+            // 需要从可选集中选出至少remain个点
+            // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
+            // (mcp^(remain-1))
+
+            auto redGreenProb = pbMul(newProb, g.probCoff[remain - 1]);
+            redGreenProb      = pbMul(redGreenProb, pbPow(mcp, remain - 1));
+            redGreenProb      = pbDiv(tau, redGreenProb);
+            pc.prunByProb(redGreenProb, g.maxProb, remain);
+        }
+        brchUpdate.stop();
+        // auto debugCBound = pc.getCPos();
+        if (pc.getCandidateSize() < remain)
+        {
+            if (pc.getPartialSize() < lb)
+            {
+                pc.delFromPart(oldState);
+                continue;
+            }
             brchNewAns.start();
-            nc = partial;
-            nc.insert(v);
+            nc = pc.getPartVert();
             g.toTopKTauCore_fast(nc.size());
             brchNewAns.stop();
         }
         else
         {
             brchBound.start();
-            auto hasEnoughColor = colorUpperBound(newCand, tau, g,
-            lowerbound - std::min(lowerbound - 1, newPariSize));
+            // 利用color估计可选集内能否选出remain个顶点组成clique。
+            // 概率限制为示意图的红线、蓝线和clique内部的概率
+            auto cub = colorUpperBound(pc, pbDiv(tau, newProb), g, remain);
             brchBound.stop();
-            if (!hasEnoughColor) continue;
-            partial.insert(v);
-            nc = branch(partial, newProb, newCand, lowerbound, tau, g, ub);
-            partial.erase(v);
+            if (!cub)
+            {
+                pc.delFromPart(oldState);
+                continue;
+            }
+            nc = branch(pc, newProb, lb, tau, g, ub);
         }
 
-        if (auto s = nc.size(); s >= lowerbound)
+        pc.delFromPart(oldState);
+
+        if (auto s = nc.size(); s >= lb)
         {
             brchNewAns.start();
-            lowerbound    = s + 1;
+            lb            = s + 1;
+            remain        = lb - std::min(lb - 1, pc.getPartialSize() + 1);
             maximumClique = std::move(nc);
             brchNewAns.stop();
-            if (lowerbound > ub) break;
+            if (lb > ub) break;
 
             brchNewAns.start();
             // 如果paritial 中有个点被在toCore的过程中被删去
             // 则这个点不需要搜索了
-            for (auto v : partial)
-                if (g.coreNum[v] < s) break;
+            if (pc.checkByCoreNum(s, g.coreNum)) break;
 
-            std::erase_if(order, [&g, &candidate, s](auto v)
-            { return g.coreNum[candidate[v].vertex] < s; });
-            for (auto &[v, p] : candidate)
-            {
-                if (g.coreNum[v] < s)
-                    candidate[v].prob
-                    = -std::numeric_limits<double>::infinity();
-            }
+            std::erase_if(order, [&g, s](auto v) { return g.coreNum[v] < s; });
+
+            pc.prunByCoreNum(s, g.coreNum);
+            assert(pc.getCandidateSize() == order.size());
             brchNewAns.stop();
         }
     }
 
+    pc.restore(upperState);
     return maximumClique;
 }
 
@@ -423,10 +491,11 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     vector<double> probCoff(g.maxCoreNumber + 2);
     probCoff[0] = PROB1;
     probCoff[1] = PROB1;
-    // size_t maxDegree = 0;
+
     auto &maxDegree = BranchmaxDegree;
     for (auto v : g.vertices) maxDegree = std::max(maxDegree, g.degrees[v]);
-    subUG subg(maxDegree + 1, g.V, std::move(probCoff));
+    subUG    subg(maxDegree + 1, g.V, std::move(probCoff));
+    PartCand pc(maxDegree + 1);
 
     auto periphery = maxClique;
     periphery.erase(std::min_element(periphery.begin(), periphery.end(),
@@ -444,8 +513,6 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     // { return g.topCoreNumber[a] < g.topCoreNumber[b]; });
     vector<bool> visited(g.V, false);
     vector<bool> buff(g.V, false);
-    verticeSet_t partial;
-    CanSet_t     newCan;
     helperInit.stop();
     while (!order.empty())
     {
@@ -457,17 +524,14 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         auto ub = subg.getSubGraph(u, g, tau, lb, visited);
         if (ub < lb) continue;
         helperCand.start();
-        newCan.clear();
-        for (auto [v, p] : subg.getEdgesOf(0)) newCan.emplace_back(v, p);
+        pc.setPartCand(subg.getEdgesOf(0));
         helperCand.stop();
         helperclUB.start();
-        auto cub = colorUpperBound(newCan, tau, subg);
+        auto cub = colorUpperBound(pc, tau, subg, lb - 1);
         helperclUB.stop();
-        if (cub + 1 < lb) continue;
+        if (!cub) continue;
         Helperbrch.start();
-        partial.insert(0);
-        auto &&ans = branch(partial, PROB1, newCan, lb, tau, subg, ub);
-        partial.clear();
+        auto &&ans = branch(pc, PROB1, lb, tau, subg, ub);
         Helperbrch.stop();
 
         helperCore.start();

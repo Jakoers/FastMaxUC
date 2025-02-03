@@ -80,7 +80,8 @@ public:
         // unsigned int n = edges.size();
         list[0] = {0, PROB1};
         pos[0]  = 0;
-        PBound  = 1;
+        log.clear();
+        PBound = 1;
 
         std::fill(pos.begin() + 1, pos.end(), capacity + 1);
 
@@ -103,9 +104,27 @@ public:
         return pos[v] >= PBound && pos[v] < CBound;
     }
 
-    unsigned int getCPos() const { return CBound; }
+    // unsigned int getCPos() const { return CBound; }
 
-    void restoreCPos(unsigned int pos) { CBound = pos; }
+    struct state
+    {
+        unsigned int CBound;
+        std::size_t  logPos;
+    };
+
+    state saveState() const { return {CBound, log.size()}; }
+
+    // void restoreCPos(unsigned int pos) { CBound = pos; }
+    void restore(state state)
+    {
+        CBound = state.CBound;
+        for (auto i = state.logPos; i < log.size(); i++)
+        {
+            auto [u, p]       = log[i];
+            list[pos[u]].prob = p;
+        }
+        log.resize(state.logPos);
+    }
 
     /**
      * @brief 将可选集的v加入到已选集中并更新可选集
@@ -124,9 +143,11 @@ public:
         {
             if (isInCandidate(u))
             {
-                list[pos[u]].prob = pbMul(list[pos[u]].prob, p);
-                if (list[pos[u]].prob >= tau)
+                prob_t tempProb = pbMul(list[pos[u]].prob, p);
+                if (tempProb >= tau)
                 {
+                    log.emplace_back(u, list[pos[u]].prob);
+                    list[pos[u]].prob = tempProb;
                     change2Pos(u, newCBound);
                     newCBound++;
                 }
@@ -135,20 +156,33 @@ public:
         CBound = newCBound;
     }
 
-    void delFromPart(
-    vID_t v, std::span<edgeEle const> const &edges, unsigned int oldCBound)
+    prob_t getMaxCandProb() const
     {
-        assert(isInPartitial(v));
+        auto mcp = PROB0;
+        for (auto i = PBound; i < CBound; i++)
+            mcp = std::max(mcp, list[i].prob);
+        return mcp;
+    }
+
+    /**
+     * @brief 将最后加入已选集的顶点删除，并恢复状态
+     *
+     * @param oldState
+     */
+    void delFromPart(state oldState)
+    {
+        auto [oldCBound, oldLogPos] = oldState;
         PBound--;
         oldCBound--;
-        change2Pos(v, PBound);
+        auto v = list[PBound].vertex;
         change2Pos(v, oldCBound);
         CBound = oldCBound;
-        for (auto [u, p] : edges)
+        for (auto i = oldLogPos; i < log.size(); i++)
         {
-            if (isInCandidate(u))
-                list[pos[u]].prob = pbDiv(list[pos[u]].prob, p);
+            auto [u, p]       = log[i];
+            list[pos[u]].prob = p;
         }
+        log.resize(oldLogPos);
     }
 
     std::vector<vID_t> getCandVert() const
@@ -195,20 +229,64 @@ public:
         CBound = curPos;
     }
 
+    /**
+     * @brief
+     * 检查可选集内的所有顶点，若该顶点无法与可选集内其他顶点构成概率足够大的k-clique，删除该顶点。
+     * 用该顶点在子图g中的最大概率估计它与可选集内其他顶点的边的概率。
+     *
+     * @param target 示意图内红线和绿线的最大概率容量
+     * @param maxProb 每个点的最大概率
+     * @param k
+     */
+    void prunByProb(
+    prob_t target, std::vector<prob_t> const &maxProb, unsigned int k)
+    {
+        auto       left  = PBound;
+        auto       right = CBound;
+        auto const pred  = [&](unsigned int pos) -> bool
+        {
+            if (pos == CBound) return false;
+            auto [v, p] = list[pos];
+            return pbMul(p, pbPow(maxProb[v], k - 1)) >= target;
+        };
+        while (left < right)
+        {
+            while (left < right && pred(left)) left++;
+            while (left < right && !pred(right)) right--;
+            if (left < right)
+            {
+                change2Pos(list[left].vertex, right);
+                left++;
+                right++;
+            }
+        }
+
+        CBound = left;
+    }
+
     void prunByCoreNum(
     unsigned int target, std::vector<unsigned int> const &coreNum)
     {
-        auto curPos = PBound;
-        for (auto i = PBound; i < CBound; i++)
+        auto       left  = PBound;
+        auto       right = CBound;
+        auto const pred  = [&](unsigned int pos) -> bool
         {
-            auto v = list[i].vertex;
-            if (coreNum[v] >= target)
+            if (pos == CBound) return false;
+            auto [v, p] = list[pos];
+            return coreNum[v] >= target;
+        };
+        while (left < right)
+        {
+            while (left < right && pred(left)) left++;
+            while (left < right && !pred(right)) right--;
+            if (left != right)
             {
-                change2Pos(v, curPos);
-                curPos++;
+                change2Pos(list[left].vertex, right);
+                left++;
+                right--;
             }
         }
-        CBound = curPos;
+        CBound = left;
     }
 
     /**
@@ -235,12 +313,14 @@ public:
 private:
     std::vector<CanSetEle>    list;
     std::vector<unsigned int> pos;
+    std::vector<CanSetEle>    log;
     unsigned int              capacity;
     unsigned int              PBound;
     unsigned int              CBound;
 
     void change2Pos(vID_t v, unsigned position)
     {
+        // if (position == pos[v]) return;
         auto u = list[position].vertex;
         assert(list[pos[v]].vertex == v);
         assert(list[pos[u]].vertex == u);
