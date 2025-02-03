@@ -49,20 +49,18 @@ using UG = UncertainGraph;
  * @return CanSet_t
  */
 CanSet_t updateCandidate(
-CanSet_t const &can, vID_t const v, double const target, UG const &g)
+CanSet_t const &can, vID_t const v, prob_t const target, UG const &g)
 {
-    // auto     tbegin = clock();
     CanSet_t newCan;
     for (auto [u, p] : can)
     {
         auto it = g.isNeighbor(v, u);
         if (it)
         {
-            if (auto prob = pbMul((*it)->p, p); prob >= target)
+            if (auto prob = p * ((*it)->p); prob >= target)
                 newCan.emplace_back(u, prob);
         }
     }
-    // updateTime += clock() - tbegin;
     return newCan;
 }
 
@@ -77,24 +75,23 @@ CanSet_t const &can, vID_t const v, double const target, UG const &g)
  * @param g
  */
 void updateCandidate_linary(CanSet_t const &can, CanSet_t &newCan, vID_t v,
-double target, size_t remain, subUG const &g)
+prob_t target, size_t remain, subUG const &g)
 {
     newCan.clear();
 
     auto et = g.getEdgesOf_it(v);
     assert(remain < g.probCoff.size());
 
-    target = pbDiv(target, g.probCoff[remain - 1]);
+    target /= g.probCoff[remain - 1];
 
     for (auto ct = can.begin(); ct != can.end() && et;)
     {
-        // assert(et->p <= 0.0);
         if (et->v < ct->vertex) et++;
         else if (et->v > ct->vertex) ct++;
         else
         {
-            auto prob = pbMul(et->p, ct->prob);
-            if (pbMul(prob, pbPow(g.maxProb[et->v], remain - 1)) >= target)
+            auto prob = et->p * ct->prob;
+            if (prob * (g.maxProb[et->v] ^ (remain - 1)) >= target)
                 newCan.emplace_back(ct->vertex, prob);
             et++;
             ct++;
@@ -120,30 +117,29 @@ CanSet_t &can, subUG const &g, unsigned int const coreNum)
 }
 
 unsigned int colorUpperBound(
-CanSet_t const &candidate, double const tau, subUG &g)
+CanSet_t const &candidate, prob_t const tau, subUG &g)
 {
     // TODO: 记录颜色间的最大概率
     auto           n = g.maxColor + 1;
     vector<prob_t> colorMaxProb(n, PROB0);
-    // vector<vector<vID_t>> colorGroups(n);
     for (auto [u, p] : candidate)
     {
         auto c          = g.colorNum[u];
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
-    sort(colorMaxProb.begin(), colorMaxProb.end(), std::greater<double>());
+    sort(colorMaxProb.begin(), colorMaxProb.end(), std::greater<prob_t>());
     auto ub1     = 0U;
     auto curProb = colorMaxProb[0];
-    while (ub1 < n && pbMul(curProb, g.probCoff[ub1 + 1]) >= tau)
+    while (ub1 < n && (curProb * g.probCoff[ub1 + 1]) >= tau)
     {
         ub1++;
-        curProb = pbMul(curProb, colorMaxProb[ub1]);
+        curProb *= colorMaxProb[ub1];
     }
     return ub1;
 }
 
 bool colorUpperBound(
-CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
+CanSet_t const &candidate, prob_t const tau, subUG &g, unsigned long expected)
 {
     auto           n = g.maxColor + 1;
     vector<prob_t> colorMaxProb(n, PROB0);
@@ -153,14 +149,13 @@ CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
     std::nth_element(colorMaxProb.begin(), colorMaxProb.begin() + expected,
-    colorMaxProb.end(), [](double a, double b) { return a > b; });
+    colorMaxProb.end(), [](prob_t a, prob_t b) { return a > b; });
     if (colorMaxProb[expected - 1] < tau) return false;
 
     auto curProb = colorMaxProb[0];
-    for (auto i = 1U; i < expected; i++)
-        curProb = pbMul(curProb, colorMaxProb[i]);
+    for (auto i = 1U; i < expected; i++) curProb *= colorMaxProb[i];
 
-    return pbMul(curProb, g.probCoff[expected]) >= tau;
+    return (curProb * g.probCoff[expected]) >= tau;
 }
 
 /**
@@ -175,7 +170,7 @@ CanSet_t const &candidate, double const tau, subUG &g, unsigned long expected)
  * @return false
  */
 bool colorUpperBound(
-PartCand const &pc, double tau, subUG &g, unsigned long expected)
+PartCand const &pc, prob_t tau, subUG &g, unsigned long expected)
 {
     auto           n = g.maxColor + 1;
     vector<prob_t> colorMaxProb(n, PROB0);
@@ -186,17 +181,16 @@ PartCand const &pc, double tau, subUG &g, unsigned long expected)
         colorMaxProb[c] = std::max(colorMaxProb[c], p);
     }
     std::nth_element(colorMaxProb.begin(), colorMaxProb.begin() + expected,
-    colorMaxProb.end(), [](double a, double b) { return a > b; });
+    colorMaxProb.end(), [](prob_t a, prob_t b) { return a > b; });
     if (colorMaxProb[expected - 1] < tau) return false;
 
     auto curProb = colorMaxProb[0];
-    for (auto i = 1U; i < expected; i++)
-        curProb = pbMul(curProb, colorMaxProb[i]);
+    for (auto i = 1U; i < expected; i++) curProb *= colorMaxProb[i];
 
-    return pbMul(curProb, g.probCoff[expected]) >= tau;
+    return (curProb * g.probCoff[expected]) >= tau;
 }
 
-static verticeSet_t genHeurDgre(UG &g, double tau)
+static verticeSet_t genHeurDgre(UG &g, prob_t tau)
 {
     auto const heurDgrTimes = std::min(10, static_cast<int>(g.vertices.size()));
 
@@ -207,35 +201,32 @@ static verticeSet_t genHeurDgre(UG &g, double tau)
     CanSet_t     newCandidate;
     verticeSet_t heuristicSoltion;
     verticeSet_t cur;
-    double       curProb;
 
     for (int t = 0; t < heurDgrTimes; t++)
     {
         auto v = vcp[t];
         for (auto &e : g.getEdgesOf(v)) newCandidate.emplace_back(e.v, e.p);
         cur.emplace(v);
-        curProb = PROB1;
+        prob_t curProb = PROB1;
         while (!newCandidate.empty())
         {
             std::sort(newCandidate.begin(), newCandidate.end(),
             [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
             auto [u, p] = newCandidate.back();
             cur.emplace(u);
-            curProb = pbMul(curProb, p);
-            newCandidate
-            = updateCandidate(newCandidate, u, pbDiv(tau, curProb), g);
+            curProb      *= p;
+            newCandidate  = updateCandidate(newCandidate, u, tau / curProb, g);
         }
 
         if (cur.size() > heuristicSoltion.size())
             heuristicSoltion = std::move(cur);
         cur.clear();
     }
-    // std::cout << "Heuristic size:" << heuristicSoltion.size() << "\n";
     return heuristicSoltion;
 }
 
 static verticeSet_t genHeurDegen(
-UG &g, double tau, CanSet_t candidate, unsigned int &lb)
+UG &g, prob_t tau, CanSet_t candidate, unsigned int &lb)
 {
     verticeSet_t heuristicSoltion;
 
@@ -256,9 +247,8 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
             auto [v, p] = newCandidate.back();
             newCandidate.pop_back();
             cur.emplace(v);
-            curProb = pbMul(curProb, p);
-            newCandidate
-            = updateCandidate(newCandidate, v, pbDiv(tau, curProb), g);
+            curProb      *= p;
+            newCandidate  = updateCandidate(newCandidate, v, tau / curProb, g);
         }
 
         if (cur.size() > heuristicSoltion.size())
@@ -277,7 +267,7 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lb)
 }
 
 static verticeSet_t genHeurColor(
-UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
+UG &g, prob_t tau, CanSet_t candidate, unsigned int &lowerbound)
 {
     verticeSet_t heuristicSoltion;
 
@@ -307,9 +297,8 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
             auto [v, p] = newCandidate.back();
             cur.emplace(v);
             newCandidate.pop_back();
-            curProb = pbMul(curProb, p);
-            newCandidate
-            = updateCandidate(newCandidate, v, pbDiv(tau, curProb), g);
+            curProb      *= p;
+            newCandidate  = updateCandidate(newCandidate, v, tau / curProb, g);
         }
 
         if (cur.size() > heuristicSoltion.size())
@@ -345,8 +334,8 @@ UG &g, double tau, CanSet_t candidate, unsigned int &lowerbound)
         auto [v, p] = gambleCand.back();
         cur.insert(v);
         gambleCand.pop_back();
-        curProb    = pbMul(curProb, p);
-        gambleCand = updateCandidate(gambleCand, v, pbDiv(tau, curProb), g);
+        curProb    *= p;
+        gambleCand  = updateCandidate(gambleCand, v, tau / curProb, g);
     }
 
     if (cur.size() > heuristicSoltion.size())
@@ -368,7 +357,7 @@ Timer brchUpdate;
 Timer brchNewAns;
 Timer brchBound;
 
-verticeSet_t branch(PartCand &pc, double curProb, unsigned int lb, double tau,
+verticeSet_t branch(PartCand &pc, prob_t curProb, unsigned int lb, prob_t tau,
 subUG &g, unsigned int ub)
 {
     ++iteration;
@@ -400,10 +389,10 @@ subUG &g, unsigned int ub)
         verticeSet_t nc;
 
         // 将v拉入部分集后部分集的概率
-        auto newProb  = pbMul(curProb, pc.getVertProb(v));
+        auto newProb  = curProb * pc.getVertProb(v);
         auto oldState = pc.saveState();
 
-        pc.addToPart(v, g.getEdgesOf(v), pbDiv(tau, newProb));
+        pc.addToPart(v, g.getEdgesOf(v), tau / newProb);
         if (pc.getCandidateSize() >= remain)
         {
             // max candidate probability
@@ -413,13 +402,12 @@ subUG &g, unsigned int ub)
             // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
             // (mcp^(remain-1))
 
-            auto redGreenProb = pbMul(newProb, g.probCoff[remain - 1]);
-            redGreenProb      = pbMul(redGreenProb, pbPow(mcp, remain - 1));
-            redGreenProb      = pbDiv(tau, redGreenProb);
+            auto redGreenProb  = newProb * g.probCoff[remain - 1];
+            redGreenProb      *= mcp ^ (remain - 1);
+            redGreenProb       = tau / redGreenProb;
             pc.prunByProb(redGreenProb, g.maxProb, remain);
         }
         brchUpdate.stop();
-        // auto debugCBound = pc.getCPos();
         if (pc.getCandidateSize() < remain)
         {
             if (pc.getPartialSize() < lb)
@@ -437,7 +425,7 @@ subUG &g, unsigned int ub)
             brchBound.start();
             // 利用color估计可选集内能否选出remain个顶点组成clique。
             // 概率限制为示意图的红线、蓝线和clique内部的概率
-            auto cub = colorUpperBound(pc, pbDiv(tau, newProb), g, remain);
+            auto cub = colorUpperBound(pc, tau / newProb, g, remain);
             brchBound.stop();
             if (!cub)
             {
@@ -482,13 +470,13 @@ Timer helperclUB;
 Timer Helperbrch;
 Timer helperCand;
 
-void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
+void branchHelper(size_t lb, prob_t tau, UG &g, verticeSet_t &maxClique)
 {
     iteration++;
     // verticeSet_t maximumClique;
 
     helperInit.start();
-    vector<double> probCoff(g.maxCoreNumber + 2);
+    vector<prob_t> probCoff(g.maxCoreNumber + 2, PROB0);
     probCoff[0] = PROB1;
     probCoff[1] = PROB1;
 
@@ -525,6 +513,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
         if (ub < lb) continue;
         helperCand.start();
         pc.setPartCand(subg.getEdgesOf(0));
+        // TODO: pc.prunByProb();
         helperCand.stop();
         helperclUB.start();
         auto cub = colorUpperBound(pc, tau, subg, lb - 1);
@@ -557,7 +546,7 @@ void branchHelper(size_t lb, double tau, UG &g, verticeSet_t &maxClique)
     return;
 }
 
-vector<vID_t> searchMaximumKTauClique(UG &g, double tau, algoType algotype)
+vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
 {
     PreProTime.start();
     calDgreeTime.start();

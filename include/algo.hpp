@@ -19,6 +19,8 @@ struct CanSetEle
     vID_t  vertex;
     prob_t prob;
 
+    CanSetEle(vID_t v = 0U, prob_t p = PROB0) : vertex(v), prob(p) {}
+
     bool operator==(CanSetEle const &rhs) const = default;
 };
 
@@ -26,7 +28,7 @@ using CanSet_t     = std::vector<CanSetEle>;
 using verticeSet_t = std::unordered_set<vID_t>;
 
 std::vector<vID_t> searchMaximumKTauClique(
-UncertainGraph &g, double tau, algoType algotype);
+UncertainGraph &g, prob_t tau, algoType algotype);
 
 extern Timer PreProTime;
 extern Timer calDgreeTime;
@@ -114,7 +116,6 @@ public:
 
     state saveState() const { return {CBound, log.size()}; }
 
-    // void restoreCPos(unsigned int pos) { CBound = pos; }
     void restore(state state)
     {
         CBound = state.CBound;
@@ -143,7 +144,7 @@ public:
         {
             if (isInCandidate(u))
             {
-                prob_t tempProb = pbMul(list[pos[u]].prob, p);
+                auto tempProb = list[pos[u]].prob * p;
                 if (tempProb >= tau)
                 {
                     log.emplace_back(u, list[pos[u]].prob);
@@ -215,12 +216,12 @@ public:
     void prunByProb(prob_t target, std::vector<prob_t> const &maxProb,
     std::vector<prob_t> const &probCoff, unsigned int remain)
     {
-        target      = pbDiv(target, probCoff[remain - 1]);
-        auto curPos = PBound;
+        target      /= probCoff[remain - 1];
+        auto curPos  = PBound;
         for (unsigned int i = PBound; i < CBound; i++)
         {
             auto [v, p] = list[i];
-            if (pbMul(p, pbPow(maxProb[v], remain - 1)) >= target)
+            if (p * (maxProb[v] ^ (remain - 1)) >= target)
             {
                 change2Pos(v, curPos);
                 curPos++;
@@ -247,7 +248,7 @@ public:
         {
             if (pos == CBound) return false;
             auto [v, p] = list[pos];
-            return pbMul(p, pbPow(maxProb[v], k - 1)) >= target;
+            return (p * (maxProb[v] ^ (k - 1))) >= target;
         };
         while (left < right)
         {
@@ -320,7 +321,6 @@ private:
 
     void change2Pos(vID_t v, unsigned position)
     {
-        // if (position == pos[v]) return;
         auto u = list[position].vertex;
         assert(list[pos[v]].vertex == v);
         assert(list[pos[u]].vertex == u);

@@ -146,7 +146,7 @@ int main(int argc, char *argv[])
     auto g = readFromFile(argv[1]);
     readGraphTimer.stop();
 
-    auto     tau      = std::numeric_limits<double>::min();
+    auto     tau      = double2Prob(1.0);
     algoType algotype = algoType::core;
     string   savePath;
 
@@ -157,7 +157,7 @@ int main(int argc, char *argv[])
     {
         switch (opt)
         {
-            case 't': tau = atof(optarg); break;
+            case 't': tau = double2Prob(atof(optarg)); break;
             case 'a': algotype = algoType(atoi(optarg)); break;
             case 's': savePath = optarg; break;
             default:
@@ -181,11 +181,7 @@ int main(int argc, char *argv[])
 
     auto n = g.V - 1;
     totalTime.start();
-#if LOGPROB
-    auto clique = searchMaximumKTauClique(g, std::log(tau), algotype);
-#else
     auto clique = searchMaximumKTauClique(g, tau, algotype);
-#endif
     totalTime.stop();
     // auto clique = vector<vID_t>(cliqueSet.begin(), cliqueSet.end());
     sort(clique.begin(), clique.end());

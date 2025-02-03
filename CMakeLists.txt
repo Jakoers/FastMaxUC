@@ -19,8 +19,8 @@ set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
 
-option(USE_LOGPROB "USE_LOGPROB" ON)
-if(USE_LOGPROB)
+option(LOGPROB "USE_LOGPROB" ON)
+if(LOGPROB)
     set(USE_LOGPROB 1)
 else()
     set(USE_LOGPROB 0)
@@ -28,10 +28,16 @@ endif()
 
 configure_file(${SOURCE_DIR}/config.h.in ${INCLUDE_DIR}/config.h @ONLY)
 
+add_library(Prob_t INTERFACE ${INCLUDE_DIR}/prob.hpp)
+if(LOGPROB)
+    target_link_libraries(Prob_t INTERFACE m)
+endif()
+
 add_library(UncertainGraph STATIC ${SOURCE_DIR}/UncertainGraph.cpp ${SOURCE_DIR}/CTCP.cpp)
-target_link_libraries(UncertainGraph m)
+target_link_libraries(UncertainGraph PUBLIC Prob_t)
 
 add_library(algo STATIC ${SOURCE_DIR}/algo.cpp)
+target_link_libraries(algo PUBLIC Prob_t)
 
 add_executable(MaximumKTauClique ${SOURCE_DIR}/main.cpp)
 target_link_libraries(MaximumKTauClique algo UncertainGraph)

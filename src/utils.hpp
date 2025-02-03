@@ -35,7 +35,8 @@ std::vector<std::size_t> argmin(Container c)
     return res;
 }
 
-template <typename T> std::vector<std::size_t> argmax(std::span<T> c)
+template <typename T>
+std::vector<std::size_t> argmax(std::span<T> c)
 {
     std::vector<size_t> res(c.size());
     std::iota(res.begin(), res.end(), 0);
@@ -101,12 +102,14 @@ private:
 #include <utility>
 #include <functional>
 
-template <typename T> void hash_combine(std::size_t &seed, T const &v)
+template <typename T>
+void hash_combine(std::size_t &seed, T const &v)
 {
     seed ^= std::hash<T>()(v) + 0x9e'37'79'b9 + (seed << 6) + (seed >> 2);
 }
 
-template <typename T> void hash_val(std::size_t &seed, T const &val)
+template <typename T>
+void hash_val(std::size_t &seed, T const &val)
 {
     hash_combine(seed, val);
 }
@@ -120,7 +123,8 @@ void hash_val(std::size_t &seed, T const &val, Types const &...args)
 
 namespace std
 {
-template <typename T1, typename T2> struct hash<std::pair<T1, T2>>
+template <typename T1, typename T2>
+struct hash<std::pair<T1, T2>>
 {
     std::size_t operator()(std::pair<T1, T2> const &p) const
     {
@@ -131,7 +135,8 @@ template <typename T1, typename T2> struct hash<std::pair<T1, T2>>
 };
 } // namespace std
 
-template <typename T> struct LayerHeap
+template <typename T>
+struct LayerHeap
 {
     LayerHeap(int V, size_t maxDegree)
     {
@@ -164,28 +169,6 @@ template <typename T> struct LayerHeap
 
     std::vector<int>                             position;
     std::vector<std::vector<std::pair<T, bool>>> layers;
-};
-
-struct FakeInfo
-{
-    unsigned int fakeDegree;
-    double       fakeProb;
-
-#ifdef LOGPROB
-    constexpr FakeInfo() :
-    fakeDegree(0), fakeProb(-std::numeric_limits<double>::infinity())
-    {
-    }
-#else
-    constexpr FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
-#endif
-
-    FakeInfo(unsigned int d, double p) : fakeDegree(d), fakeProb(p) {}
-
-    FakeInfo(std::pair<unsigned int, double> p) :
-    fakeDegree(p.first), fakeProb(p.second)
-    {
-    }
 };
 
 #endif /* UTILS_E27046B4_78E7_4E97_AB37_D6068CACA4FD */

@@ -28,48 +28,35 @@ Timer GraphNameSpace::CTCP_reBd;
 Timer GraphNameSpace::CTCP_topTri;
 Timer GraphNameSpace::CTCP_probTri;
 
-static inline void deleteEdge(vector<edgeEle>::iterator it) { it->p = -it->p; }
-
-static inline bool isValidProb(prob_t p)
+static inline void deleteEdge(vector<edgeEle>::iterator it)
 {
-#if LOGPROB
-    return std::signbit(p);
-#else
-    return !std::signbit(p);
-#endif
+    it->p.setInvalid();
 }
 
 static inline bool isValidEdge(vector<edgeEle>::const_iterator it)
 {
-    return isValidProb(it->p);
+    return it->p.isValid();
 }
 
-static inline bool isValidEdge(edgeEle e) { return isValidProb(e.p); }
+static inline bool isValidEdge(edgeEle e) { return e.p.isValid(); }
 
-static inline double getRealProb(prob_t p)
-{
-#ifdef LOGPROB
-    return p > 0 ? -p : p;
-#else
-    return p < 0 ? -p : p;
-#endif
-}
-
-std::pair<unsigned int, double> getTopNeighbors_vID(vID_t v, prob_t tau,
+std::pair<unsigned int, prob_t> getTopNeighbors_vID(vID_t v, prob_t tau,
 std::vector<bool> const &vertRemoved, UncertainGraph const &g)
 {
     assert(g.sortFlag == UncertainGraph::SortBy::VertexID);
-    double     lowProb = PROB1;
-    auto const edges   = g.getEdgesOf(v);
-    auto       orders  = argmax(edges, probGreater);
-    auto       d       = 0U;
-    auto       cur     = PROB1;
+
+    auto const edges = g.getEdgesOf(v);
+
+    auto lowProb = PROB1;
+    auto orders  = argmax(edges, probGreater);
+    auto d       = 0U;
+    auto cur     = PROB1;
     for (auto i : orders)
     {
         auto e = edges[i];
         if (vertRemoved[e.v]) continue;
         if (!isValidEdge(e)) continue;
-        cur = pbMul(cur, e.p);
+        cur *= e.p;
         if (cur < tau) break;
         lowProb = e.p;
         d++;
@@ -77,12 +64,12 @@ std::vector<bool> const &vertRemoved, UncertainGraph const &g)
     return {d, lowProb};
 }
 
-std::pair<unsigned int, double> UncertainGraph::getTopTriangle(
-vID_t v, vID_t u, double p, double tau, vector<bool> const &vertRemoved) const
+std::pair<unsigned int, prob_t> UncertainGraph::getTopTriangle(
+vID_t v, vID_t u, prob_t p, prob_t tau, vector<bool> const &vertRemoved) const
 {
     assert(sortFlag == SortBy::VertexID);
-    tau = pbDiv(tau, p);
-    std::vector<double> triangles;
+    tau /= p;
+    std::vector<prob_t> triangles;
 
     for (auto ut = getEdgesOf_it(u), vt = getEdgesOf_it(v); ut && vt;)
     {
@@ -91,7 +78,7 @@ vID_t v, vID_t u, double p, double tau, vector<bool> const &vertRemoved) const
             ++vt;
         else
         {
-            if (auto curProb = pbMul(ut->p, vt->p); curProb >= tau)
+            if (auto curProb = (ut->p * vt->p); curProb >= tau)
                 triangles.push_back(curProb);
             ++ut;
             ++vt;
@@ -104,7 +91,7 @@ vID_t v, vID_t u, double p, double tau, vector<bool> const &vertRemoved) const
     auto curProb = PROB1;
     for (auto tri : triangles)
     {
-        curProb = pbMul(curProb, tri);
+        curProb *= tri;
         if (curProb < tau) break;
         lowProb = tri;
         count++;
@@ -121,22 +108,22 @@ vID_t v, vID_t u, double p, double tau, vector<bool> const &vertRemoved) const
  * @param tau
  * @param lb
  * @param vNeighbors v的到其他点的边的概率，PROB0表示不存在
- * @return std::pair<unsigned int, double>
+ * @return std::pair<unsigned int, prob_t>
  */
-std::pair<unsigned int, double> UncertainGraph::getTopTriangle(vID_t u,
-double p, double tau, unsigned int lb, vector<prob_t> const &vNeighbors) const
+std::pair<unsigned int, prob_t> UncertainGraph::getTopTriangle(vID_t u,
+prob_t p, prob_t tau, unsigned int lb, vector<prob_t> const &vNeighbors) const
 {
     CTCP_topTri.start();
     assert(sortFlag == SortBy::VertexID);
-    tau = pbDiv(tau, p);
-    std::vector<double> triangles;
+    tau /= p;
+    std::vector<prob_t> triangles;
 
     for (auto e : getEdgesOf(u))
     {
         if (!isValidEdge(e)) continue;
         auto fp = vNeighbors[e.v];
         if (fp == PROB0) continue;
-        if (auto q = pbMul(e.p, fp); q >= tau) triangles.push_back(q);
+        if (auto q = e.p * fp; q >= tau) triangles.push_back(q);
     }
 
     if (triangles.size() < lb)
@@ -146,12 +133,12 @@ double p, double tau, unsigned int lb, vector<prob_t> const &vNeighbors) const
     }
     CTCP_probTri.start();
     sort(triangles.begin(), triangles.end(), std::greater());
-    unsigned int count = 0;
-    double       lowProb{};
-    auto         curProb = PROB1;
+    auto count   = 0U;
+    auto lowProb = PROB1;
+    auto curProb = PROB1;
     for (auto tri : triangles)
     {
-        curProb = pbMul(curProb, tri);
+        curProb *= tri;
         if (curProb < tau) break;
         lowProb = tri;
         count++;
@@ -162,7 +149,7 @@ double p, double tau, unsigned int lb, vector<prob_t> const &vNeighbors) const
     return {count, lowProb};
 }
 
-void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
+void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
 {
     assert(this->sortFlag == SortBy::VertexID);
 
@@ -223,6 +210,7 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
                 if (vertRemoved[u] || !isValidEdge(*it)) continue;
                 // 保证每个计算过的点的度数合法
                 assert(u > maxID || fakeVert[u].fakeDegree <= degrees[u]);
+
                 auto jt       = edges.begin() + opposite[it - edges.begin()];
                 auto tempProb = it->p;
                 deleteEdge(it);
@@ -308,7 +296,7 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
     {
         auto const &f = [&](auto &&self, vID_t v, prob_t p) -> void
         {
-            assert(isValidProb(p));
+            assert(p.isValid());
             if (vertRemoved[v]) return;
             assert(fakeVert[v].fakeDegree >= coreBound);
             if (fakeVert[v].fakeProb > p) return;
@@ -360,7 +348,7 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, double const tau)
         }
         assert(isValidEdge(it));
 
-        if (pbMul(getRealProb(cur->p), getRealProb(that->p))
+        if (cur->p.getRealProb() * that->p.getRealProb()
             >= fakeEdge[curOffset].fakeProb)
         {
             auto &fakePos = fakeEdge[curOffset];

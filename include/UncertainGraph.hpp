@@ -1,6 +1,7 @@
 #pragma once
 #include "config.h"
 #include "Timer.hpp"
+#include "prob.hpp"
 
 #include <string_view>
 #include <vector>
@@ -19,70 +20,12 @@ namespace GraphNameSpace
 
 using vID_t = unsigned int;
 
-using prob_t = double;
-
-#if LOGPROB
-constexpr prob_t const PROB0 = -std::numeric_limits<prob_t>::infinity();
-constexpr prob_t const PROB1 = -0.0;
-#else
-constexpr prob_t const PROB0 = 0.0;
-constexpr prob_t const PROB1 = 1.0;
-#endif
-
-/**
- * @brief 完成两个概率p1和p2的乘法。针对LOGPROB进行了适配
- *
- * @param p1 概率
- * @param p2 概率
- * @return double p1*p2，如果是对数概率则是p1+p2
- */
-inline prob_t pbMul(prob_t p1, prob_t p2)
-{
-#if LOGPROB
-    return p1 + p2;
-#else
-    return p1 * p2;
-#endif
-}
-
-/**
- * @brief 完成两个概率p1和p2的除法。针对LOGPROB进行了适配
- *
- * @param p1 概率
- * @param p2 概率
- * @return double p1/p2，如果是对数概率则是p1-p2
- */
-inline prob_t pbDiv(prob_t p1, prob_t p2)
-{
-#if LOGPROB
-    return p1 - p2;
-#else
-    return p1 / p2;
-#endif
-}
-
-inline prob_t pbPow(prob_t p, unsigned int exp)
-{
-#if LOGPROB
-    return p * exp;
-#else
-    auto result  = PROB1;
-    auto multier = p;
-    while (exp)
-    {
-        if (exp & 1) result = pbMul(result, multier);
-        multier   = pbMul(multier, multier);
-        exp     >>= 1;
-    }
-    return result;
-
-#endif
-}
-
 struct edgeEle
 {
     vID_t  v;
     prob_t p;
+
+    edgeEle(vID_t v = 0U, prob_t p = PROB0) : v(v), p(p) {}
 
     // bool operator<(edgeEle const &rhs) const noexcept
     // {
@@ -253,6 +196,7 @@ public:
     V(_V), edges(_edges), begins(_begins), degrees(_degrees),
     sortFlag(SortBy::Probability)
     {
+        // FIXME: 支持一下0号点？
         vertices.resize(V - 1);
         std::iota(vertices.begin(), vertices.end(), 1U);
         topCoreNumber.resize(0);
@@ -362,35 +306,26 @@ public:
      */
     // std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
 
-    void calTopDgrAndrmvLowProb(double tau)
+    void calTopDgrAndrmvLowProb(prob_t tau)
     {
         topTauDegree.resize(V);
         for (auto v : vertices)
         {
-            auto d = 0U;
-#if LOGPROB
-            auto q = 0.0;
-#else
-            auto q = 1.0;
-#endif
-            auto b = edges.begin() + begins[v];
-            auto e = b + degrees[v];
-            for (auto it = b; it != e; it++)
+            auto d  = 0U;
+            auto q  = PROB1;
+            auto it = getEdgesOf_it(v);
+            for (; it; it++)
             {
-#if LOGPROB
-                q += it->p;
-#else
                 q *= it->p;
-#endif
                 if (q < tau) break;
                 d++;
             }
             topTauDegree[v] = d;
-            for (auto it = b + d; it != e; it++)
+            for (; it; it++)
             {
                 if (it->p < tau)
                 {
-                    degrees[v] = it - b;
+                    degrees[v] = (it - edges.begin()) - begins[v];
                     break;
                 }
             }
@@ -407,48 +342,31 @@ public:
      * @return std::size_t
      */
     unsigned int getTopTauDegree(
-    vID_t const v, double const tau, std::vector<bool> const &deleted) const
+    vID_t const v, prob_t const tau, std::vector<bool> const &deleted) const
     {
         auto d = 0U;
-#ifdef LOGPROB
-        auto q = 0.0;
-#else
-        auto q = 1.0;
-#endif
+        auto q = PROB1;
         for (auto [v, p] : getEdgesOf(v))
         {
             if (deleted[v]) continue;
-
-#ifdef LOGPROB
-            q += p;
-#else
             q *= p;
-#endif
             if (q < tau) break;
             ++d;
         }
         return d;
     }
 
-    std::pair<unsigned int, double> getTopNeighbors(
-    vID_t v, double tau, std::vector<bool> const &deleted)
+    std::pair<unsigned int, prob_t> getTopNeighbors(
+    vID_t v, prob_t tau, std::vector<bool> const &deleted)
     {
         assert(sortFlag == SortBy::Probability);
-        double lowProb = std::numeric_limits<double>::infinity();
-        auto   d       = 0U;
-#ifdef LOGPROB
-        double cur = 0.0;
-#else
-        double cur = 1.0;
-#endif
+        auto lowProb = PROB1;
+        auto d       = 0U;
+        auto cur     = PROB1;
         for (auto &e : getEdgesOf(v))
         {
             if (deleted[e.v]) continue;
-#ifdef LOGPROB
-            cur += e.p;
-#else
             cur *= e.p;
-#endif
             if (cur < tau) break;
             lowProb = e.p;
             d++;
@@ -456,11 +374,11 @@ public:
         return {d, lowProb};
     }
 
-    std::pair<unsigned int, double> getTopTriangle(vID_t v, vID_t u, double p,
-    double tau, std::vector<bool> const &vertRemoved) const;
+    std::pair<unsigned int, prob_t> getTopTriangle(vID_t v, vID_t u, prob_t p,
+    prob_t tau, std::vector<bool> const &vertRemoved) const;
 
-    std::pair<unsigned int, double> getTopTriangle(vID_t u, double p,
-    double tau, unsigned int lb, std::vector<prob_t> const &vNeighbors) const;
+    std::pair<unsigned int, prob_t> getTopTriangle(vID_t u, prob_t p,
+    prob_t tau, unsigned int lb, std::vector<prob_t> const &vNeighbors) const;
 
     /**
      * @brief Reduce the graph to (top_k, tau)-core. The edges of the graph
@@ -471,7 +389,7 @@ public:
      * @param tau
      * @return std::vector<int>
      */
-    void toTopKTauCore(std::size_t k, double tau);
+    void toTopKTauCore(std::size_t k, prob_t tau);
 
     void toTopKTauCore_fast(std::size_t k)
     {
@@ -489,8 +407,6 @@ public:
         }
     }
 
-    void toTopKtauTruss(std::size_t k, double tau);
-
     /**
      * @brief
      *
@@ -500,11 +416,11 @@ public:
      * @return std::vector<vID_t> degeneracy order
      */
     std::vector<vID_t> topKCoreDecompose(
-    unsigned int k, double tau, std::vector<vID_t> &vertices);
+    unsigned int k, prob_t tau, std::vector<vID_t> &vertices);
 
     void colorize(std::vector<vID_t> const &order, unsigned int coreNum = 0U);
 
-    void CTCP(unsigned int const k, double const tau);
+    void CTCP(unsigned int const k, prob_t const tau);
 
     void sortEdges(SortBy const _sortFlag)
     {
@@ -538,7 +454,7 @@ class subUG
 public:
     vID_t                V;
     std::vector<vID_t>   vertices;
-    std::vector<double>  maxProb;
+    std::vector<prob_t>  maxProb;
     std::vector<edgeEle> edges;
     std::vector<size_t>  begins;
     std::vector<size_t>  degrees;
@@ -546,7 +462,7 @@ public:
 
     std::vector<unsigned int> coreNum;
     std::vector<unsigned int> colorNum;
-    std::vector<double>       probCoff;
+    std::vector<prob_t>       probCoff;
     unsigned int              maxColor;
     std::vector<bool>         buff;
 
@@ -559,7 +475,7 @@ public:
      * @param maximumV 原图中顶点ID的最大值+1
      * @param probCoff
      */
-    explicit subUG(vID_t V, vID_t maximumV, std::vector<double> &&probCoff) :
+    explicit subUG(vID_t V, vID_t maximumV, std::vector<prob_t> &&probCoff) :
     V(V), probCoff(probCoff) /*, maximumV(maximumV)*/
     {
         vertices.reserve(V);
@@ -572,7 +488,7 @@ public:
         = std::vector<vID_t>(maximumV, V); // 如果被映射为V，则该点不存在
     }
 
-    unsigned int getSubGraph(vID_t v, UncertainGraph const &g, double tau,
+    unsigned int getSubGraph(vID_t v, UncertainGraph const &g, prob_t tau,
     unsigned int lb, std::vector<bool> const &visited);
 
     void toTopKTauCore_fast(std::size_t k)
@@ -613,12 +529,10 @@ public:
 
 private:
     std::vector<vID_t>  foreward;
-    std::vector<double> edgeStack;
-    std::priority_queue<double, std::vector<double>, std::greater<double>>
+    std::vector<prob_t> edgeStack;
+    std::priority_queue<prob_t, std::vector<prob_t>, std::greater<prob_t>>
     topProb;
 };
-
-// subUGMatrix
 
 extern Timer EGOtime;
 extern Timer getVerticesTime;
@@ -636,4 +550,30 @@ extern Timer CTCP_upde;
 extern Timer CTCP_reBd;
 extern Timer CTCP_topTri;
 extern Timer CTCP_probTri;
+
+struct FakeInfo
+{
+    unsigned int fakeDegree;
+    prob_t       fakeProb;
+
+    // #ifdef LOGPROB
+    //     constexpr FakeInfo() :
+    //     fakeDegree(0), fakeProb(-std::numeric_limits<double>::infinity())
+    //     {
+    //     }
+    // #else
+    //     constexpr FakeInfo() : fakeDegree(0), fakeProb(0.0) {}
+    // #endif
+
+    FakeInfo(decltype(fakeDegree) d, decltype(fakeProb) p) :
+    fakeDegree(d), fakeProb(p)
+    {
+    }
+
+    FakeInfo(std::pair<decltype(fakeDegree), decltype(fakeProb)> p) :
+    fakeDegree(p.first), fakeProb(p.second)
+    {
+    }
+};
+
 } // namespace GraphNameSpace

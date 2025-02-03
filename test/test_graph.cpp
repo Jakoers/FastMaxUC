@@ -16,14 +16,7 @@ vector<edgeEle> toEdgeList(vector<std::pair<vID_t, double>> l)
 {
     vector<edgeEle> res;
     res.reserve(l.size());
-    for (auto &e : l)
-    {
-#ifdef LOGPROB
-        res.emplace_back(e.first, std::log(e.second));
-#else
-        res.emplace_back(e.first, e.second);
-#endif
-    }
+    for (auto &e : l) res.emplace_back(e.first, double2Prob(e.second));
     return res;
 }
 
@@ -117,17 +110,12 @@ void test_topTauDegree(UncertainGraph const &g)
 {
     vector<unsigned int> degrees_answer = {2, 2, 2, 4, 4, 4, 4, 4};
 
-    auto constexpr tau = 0.8;
+    auto tau = double2Prob(0.8);
 
     vector<bool> deleted(g.V, false);
 
     for (auto v : g.vertices)
-#ifdef LOGPROB
-        test_assert(
-        g.getTopTauDegree(v, std::log(tau), deleted), degrees_answer[v - 1]);
-#else
         test_assert(g.getTopTauDegree(v, tau, deleted), degrees_answer[v - 1]);
-#endif
 }
 
 void test_topKTauCore(UncertainGraph &g)
@@ -145,20 +133,14 @@ void test_topKTauCore(UncertainGraph &g)
     };
 
     auto const k   = 3;
-    auto const tau = 0.8;
+    auto const tau = double2Prob(0.8);
 
     g.topTauDegree.resize(g.V);
     vector<bool> deleted(g.V, false);
 
-#ifdef LOGPROB
-    for (auto v : g.vertices)
-        g.topTauDegree[v] = g.getTopTauDegree(v, std::log(tau), deleted);
-    g.toTopKTauCore(k, std::log(tau));
-#else
     for (auto v : g.vertices)
         g.topTauDegree[v] = g.getTopTauDegree(v, tau, deleted);
     g.toTopKTauCore(k, tau);
-#endif
 
     for (auto v : vertices_answer)
     {
@@ -169,12 +151,9 @@ void test_topKTauCore(UncertainGraph &g)
 
 void test_coreDecompose(UncertainGraph &g)
 {
-    constexpr auto tau = 0.8;
-#ifdef LOGPROB
-    auto dengenOrder = g.topKCoreDecompose(1, std::log(tau), g.vertices);
-#else
+    auto tau = double2Prob(0.8);
+
     auto dengenOrder = g.topKCoreDecompose(1, tau, g.vertices);
-#endif
 
     const decltype(g.topCoreNumber) coreNumber_answer
     = {2, 2, 2, 4, 4, 4, 4, 4};
@@ -190,11 +169,7 @@ void test_coreDecompose(UncertainGraph &g)
 void test_CTCP(UncertainGraph &g)
 {
     g.sortEdges(UncertainGraph::SortBy::VertexID);
-#if LOGPROB
-    g.CTCP(3, std::log(0.8));
-#else
-    g.CTCP(4, 0.8);
-#endif
+    g.CTCP(3, double2Prob(0.8));
 
     vector<vID_t> vertices_answer = {4, 5, 6, 7, 8};
 

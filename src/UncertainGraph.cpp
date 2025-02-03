@@ -1,5 +1,6 @@
 #include "config.h"
 #include "UncertainGraph.hpp"
+#include "prob.hpp"
 #include "utils.hpp"
 
 #include <stdio.h>
@@ -25,8 +26,6 @@ Timer GraphNameSpace::copyEdgeTime;
 Timer GraphNameSpace::coPrueTime;
 Timer GraphNameSpace::UBTime;
 Timer GraphNameSpace::otherTime;
-
-static inline double myFabs(double x) { return (x > 0) ? x : -x; }
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
@@ -123,12 +122,8 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             }
             sscanf(buffer, "%d %d %lf", &u, &v, &p);
             if (u == v) continue;
-#if LOGPROB
-            p = std::log(p);
-            if (!std::signbit(p)) p = -p; // 把0.0变成-0.0
-#endif
-            tempEdges[u].emplace_back(v, p);
-            tempEdges[v].emplace_back(u, p);
+            tempEdges[u].emplace_back(v, double2Prob(p));
+            tempEdges[v].emplace_back(u, double2Prob(p));
         }
         fclose(f);
 
@@ -168,7 +163,7 @@ UncertainGraph const &g, std::string_view filename)
     return;
 }
 
-void UncertainGraph::toTopKTauCore(size_t k, double tau)
+void UncertainGraph::toTopKTauCore(size_t k, prob_t tau)
 {
     vector<bool> deleted(V);
 
@@ -221,10 +216,11 @@ void UncertainGraph::toTopKTauCore(size_t k, double tau)
 }
 
 vector<vID_t> UncertainGraph::topKCoreDecompose(
-unsigned int k, double tau, vector<vID_t> &vertices)
+unsigned int k, prob_t tau, vector<vID_t> &vertices)
 {
+    // TODO: 套FakeInfo
     vector<unsigned int> fakeDegree(V);
-    vector<double>       fakeProb(V);
+    vector<prob_t>       fakeProb(V, PROB0);
     vector<bool>         deleted(V, true);
     topCoreNumber = vector<unsigned int>(V);
 
@@ -314,7 +310,7 @@ std::vector<vID_t> const &order, unsigned int coreNum)
     return;
 }
 
-unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, double tau,
+unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, prob_t tau,
 unsigned int lb, std::vector<bool> const &visited)
 {
     EGOtime.start();
@@ -400,7 +396,7 @@ unsigned int lb, std::vector<bool> const &visited)
     coPrueTime.stop();
 
     UBTime.start();
-    maxProb.assign(backward.size(), -std::numeric_limits<double>::max());
+    maxProb.assign(backward.size(), PROB0);
     auto edgeSizeBound = g.maxCoreNumber * (g.maxCoreNumber + 1) / 2;
     for (auto w : vertices)
     {
@@ -421,20 +417,12 @@ unsigned int lb, std::vector<bool> const &visited)
         edgeStack.push_back(topProb.top());
         topProb.pop();
     }
-#if LOGPROB
-    auto curProb = 0.0;
-#else
-    auto curProb = 1.0;
-#endif
+    auto curProb = PROB1;
     for (unsigned int i = 2; i <= upperBound; ++i)
     {
         for (unsigned int j = 1; j < i; ++j)
         {
-#if LOGPROB
-            curProb += edgeStack.back();
-#else
             curProb *= edgeStack.back();
-#endif
             edgeStack.pop_back();
         }
         probCoff[i] = curProb;

@@ -1,4 +1,3 @@
-#include "config.h"
 #include "UncertainGraph.hpp"
 
 using namespace GraphNameSpace;
@@ -13,14 +12,10 @@ using std::endl;
 
 using std::stringstream;
 
-bool check(UncertainGraph const &g, vector<vID_t> const &ans, double tau)
+bool check(UncertainGraph const &g, vector<vID_t> const &ans, prob_t tau)
 {
-#if LOGPROB
-    double cur = 0.0;
-#else
-    double cur = 1.0;
-#endif
-    int n = ans.size();
+    auto cur = PROB1;
+    int  n   = ans.size();
     for (auto i = 0; i < n; i++)
     {
         auto v = ans[i];
@@ -28,11 +23,7 @@ bool check(UncertainGraph const &g, vector<vID_t> const &ans, double tau)
         {
             auto it = g.isNeighbor(v, ans[j]);
             if (!it) return false;
-#if LOGPROB
-            cur += (*it)->p;
-#else
-            cur *= it->p;
-#endif
+            cur *= (*it)->p;
         }
     }
 
@@ -58,9 +49,6 @@ int main(int argc, char *argv[])
 
     auto   g   = readFromFile(argv[1]);
     auto   ans = readClique(argv[2]);
-    double tau = atof(argv[3]);
-#if LOGPROB
-    tau = log(tau);
-#endif
+    prob_t tau = double2Prob(atof(argv[3]));
     cout << std::boolalpha << check(g, ans, tau) << endl;
 }
