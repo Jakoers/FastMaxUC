@@ -9,3 +9,4 @@ garbage/
 others_data/
 externals/
 *.bash
+/bindata
