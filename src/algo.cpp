@@ -30,6 +30,9 @@ Timer updateTime;
 Timer fastCoreTime;
 
 size_t HeurSize;
+size_t HeurDegreSize;
+size_t HeurDegenSize;
+size_t HeurColorSize;
 size_t verticeSize_reduced;
 size_t verticeSize_beforeBB;
 
@@ -356,6 +359,10 @@ Timer brchUpdate;
 Timer brchNewAns;
 Timer brchBound;
 
+// TODO: 维护partial set 和 candidate set中顶点的度数
+// 在partcand的addtoPart以及ProbPrun中减小度数
+// 在delFromPart中增加度数？
+// 违反正交性？
 verticeSet_t branch(PartCand &pc, prob_t curProb, unsigned int lb, prob_t tau,
 subUG &g, unsigned int ub)
 {
@@ -557,6 +564,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
 
     heurDgrTime.start();
     maximumKTauClique       = genHeurDgre(g, tau);
+    HeurDegreSize           = maximumKTauClique.size();
     HeurSize                = maximumKTauClique.size();
     unsigned int lowerbound = maximumKTauClique.size() + 1;
     heurDgrTime.stop();
@@ -590,6 +598,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
         candidate.emplace_back(*it, PROB1);
     }
     auto h = genHeurDegen(g, tau, candidate, lowerbound);
+    HeurDegenSize = h.size();
     if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
         HeurSize          = hsize;
@@ -610,6 +619,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
 
     heurColorTime.start();
     h = genHeurColor(g, tau, candidate, lowerbound);
+    HeurColorSize = h.size();
     if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
         HeurSize          = hsize;
