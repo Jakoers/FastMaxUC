@@ -54,6 +54,9 @@ extern Timer Helperbrch;
 extern Timer helperCand;
 
 extern size_t HeurSize;
+extern size_t HeurDegreSize;
+extern size_t HeurDegenSize;
+extern size_t HeurColorSize;
 
 extern size_t verticeSize_reduced;
 extern size_t verticeSize_beforeBB;

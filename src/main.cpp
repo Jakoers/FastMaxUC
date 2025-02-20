@@ -121,15 +121,23 @@ void printCliqueInfo(vector<vID_t> const &clique, UncertainGraph const &g)
     cout << "\n";
 }
 
-void printCSVInfo(string_view &filePath, size_t ansSize)
+void printCSVInfo(string const &filename, size_t ansSize)
 {
     auto fs = osFmtState(cout);
     cout << std::scientific;
 
-    cout << filePath << "," << ansSize << "," << totalTime.elapsedTime() << ","
+    cout << filename << "," << ansSize << "," << totalTime.elapsedTime() << ","
          << iteration << "\n";
 
     cout << fs;
+    return;
+}
+
+void printHeurInfo(size_t finalSize)
+{
+    cout << "Heuristic Size:" << HeurSize << ", Final Size:" << finalSize
+         << "\n\tDegree:" << HeurDegreSize << "\n\tDegen:" << HeurDegenSize
+         << "\n\tColor:" << HeurColorSize << "\n";
     return;
 }
 
@@ -169,12 +177,12 @@ int main(int argc, char *argv[])
         }
     }
 
+    auto fileName = string(argv[1]);
+    fileName      = fileName.substr(fileName.find_last_of('/') + 1);
+    fileName      = fileName.substr(0, fileName.find_last_of("."));
+
     if (!savePath.empty())
     {
-        auto fileName = string(argv[1]);
-        fileName      = fileName.substr(fileName.find_last_of('/') + 1);
-        fileName      = fileName.substr(0, fileName.find_last_of("."));
-
         if (!std::filesystem::exists(savePath))
             std::filesystem::create_directories(savePath);
         savePath = savePath + "/" + fileName + ".bin";
@@ -191,14 +199,12 @@ int main(int argc, char *argv[])
 
     if constexpr (isCSV)
     {
-        auto filePath = string_view(argv[1]);
-        filePath      = filePath.substr(filePath.find_last_of('/') + 1);
-        printCSVInfo(filePath, clique.size());
+        printCSVInfo(fileName, clique.size());
         cout << "(";
     }
     cout << "begin times:" << std::put_time(curTimeStruct, "%F %T") << "\n";
 
-    cout << "finding maxmium " << tau << " clique in " << argv[1] << "\n";
+    cout << "finding maxmium " << tau << " clique in " << fileName << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
 
@@ -212,8 +218,9 @@ int main(int argc, char *argv[])
     {
         cout << "maximum color number: " << g.maxColor << "\n";
     }
-    cout << "Heuristic Size:" << HeurSize << ", Final Size:" << clique.size()
-         << "\n";
+    // cout << "Heuristic Size:" << HeurSize << ", Final Size:" << clique.size()
+    //      << "\n";
+    printHeurInfo(clique.size());
     cout << "vertices size before reduction:" << n << "\n";
     cout << "vertices size after reduction:" << verticeSize_reduced << "\n";
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
