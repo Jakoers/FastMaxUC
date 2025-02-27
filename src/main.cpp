@@ -177,9 +177,10 @@ int main(int argc, char *argv[])
         }
     }
 
-    auto fileName = string(argv[1]);
-    fileName      = fileName.substr(fileName.find_last_of('/') + 1);
-    fileName      = fileName.substr(0, fileName.find_last_of("."));
+    auto fullFileName = string(argv[1]);
+    auto fileName     = fullFileName;
+    fileName          = fileName.substr(fileName.find_last_of('/') + 1);
+    fileName          = fileName.substr(0, fileName.find_last_of("."));
 
     if (!savePath.empty())
     {
@@ -204,7 +205,7 @@ int main(int argc, char *argv[])
     }
     cout << "begin times:" << std::put_time(curTimeStruct, "%F %T") << "\n";
 
-    cout << "finding maxmium " << tau << " clique in " << fileName << "\n";
+    cout << "finding maxmium " << tau << " clique in " << fullFileName << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
 
