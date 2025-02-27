@@ -24,13 +24,15 @@ class prob_t
 
     friend inline prob_t double2Prob(double p);
 
+    /**
+     * @brief You should use double2Prob
+     *
+     * @param p
+     * @return constexpr prob_t
+     */
     friend constexpr prob_t d2P(double p);
 
 public:
-    constexpr prob_t(prob_t const &rhs) : p(rhs.p) {}
-
-    constexpr prob_t &operator=(prob_t const &rhs) = default;
-
     prob_t operator+(prob_t)  = delete;
     prob_t operator+=(prob_t) = delete;
     prob_t operator-(prob_t)  = delete;
