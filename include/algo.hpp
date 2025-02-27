@@ -4,6 +4,7 @@
 
 #include <ctime>
 #include <unordered_set>
+#include <concepts>
 
 namespace GraphNameSpace
 {
@@ -245,52 +246,21 @@ public:
     void prunByProb(
     prob_t target, std::vector<prob_t> const &maxProb, unsigned int k)
     {
-        auto       left  = PBound;
-        auto       right = CBound;
-        auto const pred  = [&](unsigned int pos) -> bool
+        partitionCand([&](unsigned int pos) -> bool
         {
-            if (pos == CBound) return false;
             auto [v, p] = list[pos];
             return (p * (maxProb[v] ^ (k - 1))) >= target;
-        };
-        while (left < right)
-        {
-            while (left < right && pred(left)) left++;
-            while (left < right && !pred(right)) right--;
-            if (left < right)
-            {
-                change2Pos(list[left].vertex, right);
-                left++;
-                right++;
-            }
-        }
-
-        CBound = left;
+        });
     }
 
     void prunByCoreNum(
     unsigned int target, std::vector<unsigned int> const &coreNum)
     {
-        auto       left  = PBound;
-        auto       right = CBound;
-        auto const pred  = [&](unsigned int pos) -> bool
+        partitionCand([&](unsigned int pos) -> bool
         {
-            if (pos == CBound) return false;
             auto [v, p] = list[pos];
             return coreNum[v] >= target;
-        };
-        while (left < right)
-        {
-            while (left < right && pred(left)) left++;
-            while (left < right && !pred(right)) right--;
-            if (left != right)
-            {
-                change2Pos(list[left].vertex, right);
-                left++;
-                right--;
-            }
-        }
-        CBound = left;
+        });
     }
 
     /**
@@ -331,6 +301,37 @@ private:
         std::swap(pos[v], pos[u]);
         assert(list[pos[v]].vertex == v);
         assert(list[pos[u]].vertex == u);
+    }
+
+    template <typename T>
+    requires std::predicate<T, unsigned int>
+    void partitionCand(T pred)
+    {
+        CBound = partitionHelper(PBound, CBound, pred);
+    }
+
+    template <typename T>
+    requires std::predicate<T, unsigned int>
+    unsigned int partitionHelper(unsigned int left, unsigned int right, T pred)
+    {
+        while (true)
+        {
+            while (true)
+            {
+                if (left == right) return left;
+                else if (pred(left)) ++left;
+                else break;
+            }
+            --right;
+            while (true)
+            {
+                if (left == right) return left;
+                else if (!pred(right)) --right;
+                else break;
+            }
+            change2Pos(list[left].vertex, right);
+            ++left;
+        }
     }
 };
 
