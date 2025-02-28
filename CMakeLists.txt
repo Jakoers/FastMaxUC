@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MaximumkTauClique)
+project(MaximumkTauClique CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
@@ -35,5 +35,7 @@ target_link_libraries(MaximumKTauClique algo UncertainGraph)
 
 add_executable(CheckAns ${SOURCE_DIR}/checkAns.cpp)
 target_link_libraries(CheckAns UncertainGraph)
+
+enable_testing()
 
 add_subdirectory(test)
