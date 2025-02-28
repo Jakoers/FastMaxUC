@@ -6,6 +6,8 @@
 #include <unordered_set>
 #include <concepts>
 
+#include <bits/stl_heap.h>
+
 namespace GraphNameSpace
 {
 
@@ -66,6 +68,39 @@ extern size_t iteration;
 extern size_t BranchmaxDegree;
 
 extern Timer fastCoreTime;
+
+class myLittleHeap
+{
+public:
+    prob_t top() const
+    {
+        assert(!c.empty());
+        return c[0];
+    }
+
+    void push(prob_t p)
+    {
+        c.push_back(p);
+        std::push_heap(c.begin(), c.end(), std::greater<prob_t>());
+    }
+
+    void pop()
+    {
+        std::pop_heap(c.begin(), c.end(), std::greater<prob_t>());
+        c.pop_back();
+    }
+
+    auto size() const { return c.size(); }
+
+    auto empty() const { return c.empty(); }
+
+    void clear() { c.clear(); }
+
+    std::vector<prob_t> const &get() const { return c; }
+
+private:
+    std::vector<prob_t> c;
+};
 
 class PartCand
 {
@@ -161,11 +196,23 @@ public:
         CBound = newCBound;
     }
 
-    prob_t getMaxCandProb() const
+    prob_t getMaxCandProb(unsigned int k = 1U) const
     {
-        auto mcp = PROB0;
+        if (k == 0U) return PROB1;
+        heap.clear();
         for (auto i = PBound; i < CBound; i++)
-            mcp = std::max(mcp, list[i].prob);
+        {
+            if (heap.size() < k) heap.push(list[i].prob);
+            else if (heap.top() < list[i].prob)
+            {
+                heap.pop();
+                heap.push(list[i].prob);
+            }
+        }
+
+        auto mcp = PROB1;
+        for (auto p : heap.get()) mcp *= p;
+
         return mcp;
     }
 
@@ -291,6 +338,7 @@ private:
     unsigned int              capacity;
     unsigned int              PBound;
     unsigned int              CBound;
+    mutable myLittleHeap      heap;
 
     void change2Pos(vID_t v, unsigned position)
     {

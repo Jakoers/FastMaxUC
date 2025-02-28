@@ -405,15 +405,16 @@ subUG &g, unsigned int ub)
         if (pc.getCandidateSize() >= remain)
         {
             // max candidate probability
-            auto mcp = pc.getMaxCandProb();
+            auto mcp = pc.getMaxCandProb(remain - 1);
 
             // 需要从可选集中选出至少remain个点
             // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
             // (mcp^(remain-1))
 
-            auto redGreenProb  = newProb * g.probCoff[remain - 1];
-            redGreenProb      *= mcp ^ (remain - 1);
-            redGreenProb       = tau / redGreenProb;
+            auto redGreenProb = newProb * g.probCoff[remain - 1];
+            // redGreenProb      *= mcp ^ (remain - 1);
+            redGreenProb *= mcp;
+            redGreenProb  = tau / redGreenProb;
             pc.prunByProb(redGreenProb, g.maxProb, remain);
         }
         brchUpdate.stop();
@@ -601,7 +602,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
     {
         candidate.emplace_back(*it, PROB1);
     }
-    auto h = genHeurDegen(g, tau, candidate, lowerbound);
+    auto h        = genHeurDegen(g, tau, candidate, lowerbound);
     HeurDegenSize = h.size();
     if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
@@ -622,7 +623,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
     coloringTime.stop();
 
     heurColorTime.start();
-    h = genHeurColor(g, tau, candidate, lowerbound);
+    h             = genHeurColor(g, tau, candidate, lowerbound);
     HeurColorSize = h.size();
     if (auto hsize = h.size(); hsize > maximumKTauClique.size())
     {
