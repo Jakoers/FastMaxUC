@@ -41,6 +41,8 @@ size_t iteration       = 0;
 
 using UG = UncertainGraph;
 
+vector<prob_t> colorMaxProb;
+
 /**
  * @brief 更新可选集。保留可选集中v的邻居。
  *
@@ -174,8 +176,9 @@ CanSet_t const &candidate, prob_t const tau, subUG &g, unsigned long expected)
 bool colorUpperBound(
 PartCand const &pc, prob_t tau, subUG &g, unsigned long expected)
 {
-    auto           n = g.maxColor + 1;
-    vector<prob_t> colorMaxProb(n, PROB0);
+    // auto n = g.maxColor + 1;
+    // vector<prob_t> colorMaxProb(n, PROB0);
+    std::fill(colorMaxProb.begin(), colorMaxProb.end(), PROB0);
     // 每种颜色最多只能选一个点组成clique
     for (auto [u, p] : pc.getCandidate())
     {
@@ -522,6 +525,7 @@ void branchHelper(size_t lb, prob_t tau, UG &g, verticeSet_t &maxClique)
         // TODO: pc.prunByProb();
         helperCand.stop();
         helperclUB.start();
+        colorMaxProb.resize(subg.maxColor + 1, PROB0);
         auto cub = colorUpperBound(pc, tau, subg, lb - 1);
         helperclUB.stop();
         if (!cub) continue;
