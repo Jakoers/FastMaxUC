@@ -75,22 +75,28 @@ struct EdgeEle_equal
     }
 };
 
-class edge_iterator
+#include <type_traits>
+
+template <bool isConst>
+class edge_iterator_t
 {
 public:
-    edge_iterator(std::vector<edgeEle>::iterator begin, size_t size) :
+    using iterator_type = std::conditional_t<isConst,
+    std::vector<edgeEle>::const_iterator, std::vector<edgeEle>::iterator>;
+
+    edge_iterator_t(iterator_type begin, size_t size) :
     cur(begin), end(begin + size)
     {
     }
 
-    auto &operator++()
+    auto &operator++() noexcept
     {
         assert(cur != end);
         ++cur;
         return *this;
     }
 
-    auto operator++(int)
+    auto operator++(int) noexcept
     {
         assert(cur != end);
         auto tmp = *this;
@@ -98,68 +104,31 @@ public:
         return tmp;
     }
 
-    auto &operator*() { return *cur; }
+    auto &operator*() const noexcept { return *cur; }
 
-    auto operator->() { return &(*cur); }
+    auto operator->() const noexcept { return &(*cur); }
 
-    auto operator-(std::vector<edgeEle>::iterator rhs) const
+    auto operator-(iterator_type const &rhs) const noexcept
     {
         return cur - rhs;
     }
 
-    auto operator-(edge_iterator rhs) const { return cur - rhs.cur; }
+    auto operator-(edge_iterator_t<isConst> const &rhs) const noexcept
+    {
+        return cur - rhs.cur;
+    }
 
-    operator bool() const { return cur != end; }
+    explicit operator bool() const noexcept { return cur != end; }
 
-    operator std::vector<edgeEle>::iterator() const { return cur; }
+    operator iterator_type() const { return cur; }
 
 private:
-    std::vector<edgeEle>::iterator cur;
-    std::vector<edgeEle>::iterator end;
+    iterator_type cur;
+    iterator_type end;
 };
 
-class edge_const_iterator
-{
-public:
-    edge_const_iterator(std::vector<edgeEle>::const_iterator begin,
-    size_t size) : cur(begin), end(begin + size)
-    {
-    }
-
-    auto &operator++()
-    {
-        assert(cur != end);
-        ++cur;
-        return *this;
-    }
-
-    auto operator++(int)
-    {
-        assert(cur != end);
-        auto tmp = *this;
-        ++(*this);
-        return tmp;
-    }
-
-    auto &operator*() const { return *cur; }
-
-    auto operator->() const { return &(*cur); }
-
-    auto operator-(std::vector<edgeEle>::const_iterator rhs) const
-    {
-        return cur - rhs;
-    }
-
-    auto operator-(edge_const_iterator rhs) const { return cur - rhs.cur; }
-
-    operator bool() const { return cur != end; }
-
-    operator std::vector<edgeEle>::const_iterator() const { return cur; }
-
-private:
-    std::vector<edgeEle>::const_iterator cur;
-    std::vector<edgeEle>::const_iterator end;
-};
+using edge_iterator       = edge_iterator_t<false>;
+using edge_const_iterator = edge_iterator_t<true>;
 
 class UncertainGraph
 {
