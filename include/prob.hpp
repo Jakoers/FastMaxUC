@@ -38,7 +38,7 @@ public:
     prob_t operator-(prob_t)  = delete;
     prob_t operator-=(prob_t) = delete;
 
-    constexpr prob_t operator*(prob_t const &rhs) const
+    constexpr prob_t operator*(prob_t const &rhs) const noexcept
     {
         assert(isValid() && rhs.isValid());
 #if LOGPROB
@@ -48,7 +48,7 @@ public:
 #endif
     }
 
-    constexpr prob_t &operator*=(prob_t const &rhs)
+    constexpr prob_t &operator*=(prob_t const &rhs) noexcept
     {
         assert(isValid() && rhs.isValid());
 #if LOGPROB
@@ -62,6 +62,8 @@ public:
     constexpr prob_t operator/(prob_t const &rhs) const
     {
         assert(isValid() && rhs.isValid());
+        // if (rhs == PROB0)
+        //     throw std::runtime_error("Division by zero in prob_t::operator/");
 #if LOGPROB
         return p - rhs.p;
 #else
@@ -72,6 +74,8 @@ public:
     constexpr prob_t &operator/=(prob_t const &rhs)
     {
         assert(isValid() && rhs.isValid());
+        // if (rhs == PROB0)
+        //     throw std::runtime_error("Division by zero in prob_t::operator/=");
 #if LOGPROB
         p -= rhs.p;
 #else
@@ -86,7 +90,7 @@ public:
      * @param exp
      * @return prob_t
      */
-    constexpr prob_t operator^(unsigned int exp) const
+    constexpr prob_t operator^(unsigned int exp) const noexcept
     {
         assert(isValid());
 #if LOGPROB
@@ -96,31 +100,31 @@ public:
 #endif
     }
 
-    constexpr bool operator<(prob_t const &rhs) const
+    constexpr bool operator<(prob_t const &rhs) const noexcept
     {
         // assert(isValid());
         return p < rhs.p;
     }
 
-    constexpr bool operator<=(prob_t const &rhs) const
+    constexpr bool operator<=(prob_t const &rhs) const noexcept
     {
         // assert(isValid());
         return p <= rhs.p;
     }
 
-    constexpr bool operator>(prob_t const &rhs) const
+    constexpr bool operator>(prob_t const &rhs) const noexcept
     {
         // assert(isValid());
         return p > rhs.p;
     }
 
-    constexpr bool operator>=(prob_t const &rhs) const
+    constexpr bool operator>=(prob_t const &rhs) const noexcept
     {
         // assert(isValid());
         return p >= rhs.p;
     }
 
-    constexpr bool operator==(prob_t rhs) const
+    constexpr bool operator==(prob_t rhs) const noexcept
     {
         return p == rhs.p;
         // HACK
@@ -131,9 +135,9 @@ public:
         // return a <= b;
     }
 
-    constexpr void setInvalid() { p = -p; }
+    constexpr void setInvalid() noexcept { p = -p; }
 
-    constexpr bool isValid() const
+    constexpr bool isValid() const noexcept(noexcept(std::signbit(1.0)))
     {
 #if LOGPROB
         return std::signbit(p);
@@ -142,7 +146,7 @@ public:
 #endif
     }
 
-    constexpr prob_t getRealProb() const
+    constexpr prob_t getRealProb() const noexcept(noexcept(isValid))
     {
         if (isValid()) return p;
         else return -p;

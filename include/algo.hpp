@@ -138,9 +138,9 @@ public:
         // while (curPos <= capacity) pos[curPos++] = capacity + 1;
     }
 
-    bool isInPartitial(vID_t v) const { return pos[v] < PBound; }
+    bool isInPartitial(vID_t v) const noexcept { return pos[v] < PBound; }
 
-    bool isInCandidate(vID_t v) const
+    bool isInCandidate(vID_t v) const noexcept
     {
         return pos[v] >= PBound && pos[v] < CBound;
     }
@@ -153,7 +153,7 @@ public:
         std::size_t  logPos;
     };
 
-    state saveState() const { return {CBound, log.size()}; }
+    state saveState() const noexcept { return {CBound, log.size()}; }
 
     void restore(state state)
     {
@@ -245,15 +245,15 @@ public:
         return res;
     }
 
-    std::span<CanSetEle const> getCandidate() const
+    std::span<CanSetEle const> getCandidate() const noexcept
     {
         return std::span<CanSetEle const>(
         list.begin() + PBound, CBound - PBound);
     }
 
-    auto getPartialSize() const { return PBound; }
+    auto getPartialSize() const noexcept { return PBound; }
 
-    auto getCandidateSize() const { return CBound - PBound; }
+    auto getCandidateSize() const noexcept { return CBound - PBound; }
 
     verticeSet_t getPartVert() const
     {
@@ -262,7 +262,7 @@ public:
         return res;
     }
 
-    bool isCandidateEmpty() const { return CBound == PBound; }
+    bool isCandidateEmpty() const noexcept { return CBound == PBound; }
 
     void prunByProb(prob_t target, std::vector<prob_t> const &maxProb,
     std::vector<prob_t> const &probCoff, unsigned int remain)
@@ -340,7 +340,7 @@ private:
     unsigned int              CBound;
     mutable myLittleHeap      heap;
 
-    void change2Pos(vID_t v, unsigned position)
+    void change2Pos(vID_t v, unsigned position) noexcept
     {
         auto u = list[position].vertex;
         assert(list[pos[v]].vertex == v);

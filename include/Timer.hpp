@@ -4,17 +4,20 @@
 #include <chrono>
 #include <cassert>
 
-template <typename T> struct is_ratio: std::false_type
+template <typename T>
+struct is_ratio: std::false_type
 {
 };
 
-template <int64_t... Ns> struct is_ratio<std::ratio<Ns...>>: std::true_type
+template <int64_t... Ns>
+struct is_ratio<std::ratio<Ns...>>: std::true_type
 {
 };
 
 #if __cplusplus >= 201'703L
 
-template <typename T> constexpr bool is_ratio_v = is_ratio<T>::value;
+template <typename T>
+constexpr bool is_ratio_v = is_ratio<T>::value;
 
 template <typename T>
 concept IsRatio = is_ratio_v<T>;
@@ -49,7 +52,7 @@ public:
         epoch   = {};
     }
 
-    void start()
+    void start() noexcept
     {
 #ifndef NDEBUG
         assert(!isrunning && "Timer is already running.");
@@ -58,7 +61,7 @@ public:
         epoch = st_clock::now();
     }
 
-    void stop()
+    void stop() noexcept
     {
 #ifndef NDEBUG
         assert(isrunning && "Timer has not been started.");
