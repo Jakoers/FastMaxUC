@@ -24,7 +24,8 @@ if(LOGPROB)
     target_link_libraries(Prob_t INTERFACE m)
 endif()
 
-add_library(UncertainGraph STATIC ${SOURCE_DIR}/UncertainGraph.cpp ${SOURCE_DIR}/CTCP.cpp)
+add_library(UncertainGraph STATIC ${SOURCE_DIR}/UncertainGraph.cpp)
+# add_library(UncertainGraph STATIC ${SOURCE_DIR}/UncertainGraph.cpp ${SOURCE_DIR}/CTCP.cpp)
 target_link_libraries(UncertainGraph PUBLIC Prob_t)
 
 add_library(algo STATIC ${SOURCE_DIR}/algo.cpp)

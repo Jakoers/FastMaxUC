@@ -218,20 +218,20 @@ void UncertainGraph::toTopKTauCore(size_t k, prob_t tau)
 vector<vID_t> UncertainGraph::topKCoreDecompose(
 unsigned int k, prob_t tau, vector<vID_t> &vertices)
 {
-    FakeInfo *fakeVert = static_cast<FakeInfo *>(malloc(sizeof(FakeInfo) * V));
-    vector<bool> deleted(V, true);
+    vector<unsigned int> degrees(V);
+    vector<bool>         deleted(V, true);
     topCoreNumber = vector<unsigned int>(V);
 
     auto maxDegree = 0U;
     for (auto v : vertices) deleted[v] = false;
     for (auto v : vertices)
     {
-        fakeVert[v] = getTopNeighbors(v, tau, deleted);
-        maxDegree   = std::max(maxDegree, fakeVert[v].fakeDegree);
+        degrees[v] = getTopNeighbors(v, tau, deleted).first;
+        maxDegree  = std::max(maxDegree, degrees[v]);
     }
 
     LayerHeap<vID_t> lHeap(V, maxDegree);
-    for (auto v : vertices) lHeap.insert(v, fakeVert[v].fakeDegree);
+    for (auto v : vertices) lHeap.insert(v, degrees[v]);
 
     vector<vID_t> degeneracyOrder;
     degeneracyOrder.reserve(vertices.size());
@@ -251,7 +251,7 @@ unsigned int k, prob_t tau, vector<vID_t> &vertices)
                 if (fd > coreNum)
                 {
                     lHeap.insert(v, fd);
-                    fakeVert[v] = {fd, fp};
+                    degrees[v] = fd;
                     continue;
                 }
             }
@@ -263,15 +263,16 @@ unsigned int k, prob_t tau, vector<vID_t> &vertices)
             for (auto [u, p] : getEdgesOf(v))
             {
                 if (deleted[u]) continue;
-                if (auto [fd, fp] = fakeVert[u]; fd > coreNum && p >= fp)
+                auto preDegree = degrees[u];
+                degrees[u]     = std::max(static_cast<unsigned int>(coreNum),
+                    getTopNeighbors(u, tau, deleted).first);
+                if (degrees[u] != preDegree)
                 {
-                    lHeap.move(u, true, fd, fd - 1);
-                    fakeVert[u].fakeDegree--;
+                    lHeap.move(u, false, preDegree, degrees[u]);
                 }
             }
         }
     }
-    free(fakeVert);
     return degeneracyOrder;
 }
 

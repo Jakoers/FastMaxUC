@@ -647,7 +647,7 @@ vector<vID_t> searchMaximumKTauClique(UG &g, prob_t tau, algoType algotype)
     if (algotype == algoType::truss)
     {
         // g.toTopKtauTruss(lowerbound - 2, tau);
-        g.CTCP(lowerbound, tau);
+        // g.CTCP(lowerbound, tau);
     }
     trussTime.stop();
     verticeSize_beforeBB = g.vertices.size();

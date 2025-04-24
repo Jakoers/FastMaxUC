@@ -59,16 +59,16 @@ void printTimeInfo(algoType type)
     printClkProp("EdgeSort", edgeSortTime, PreProTime);
     if (type == algoType::truss)
     {
-        printClkProp("TrussTime", trussTime, PreProTime);
-        printClkProp("\topposite", CTCP_oppo, trussTime);
-        printClkProp("\tVertsinit", CTCP_vCal, trussTime);
-        printClkProp("\tEdgesInit", CTCP_eCal, trussTime);
-        printClkProp("\t\ttopTriangle", CTCP_topTri, CTCP_eCal);
-        printClkProp("\t\t\tprobTriangle", CTCP_probTri, CTCP_topTri);
-        printClkProp("\tcheckEdge", CTCP_chkE, trussTime);
-        printClkProp("\tupdateE", CTCP_upde, trussTime);
-        // printClkProp("\tupdateV", CTCP_updv, trussTime);
-        printClkProp("\treBuild", CTCP_reBd, trussTime);
+        // printClkProp("TrussTime", trussTime, PreProTime);
+        // printClkProp("\topposite", CTCP_oppo, trussTime);
+        // printClkProp("\tVertsinit", CTCP_vCal, trussTime);
+        // printClkProp("\tEdgesInit", CTCP_eCal, trussTime);
+        // printClkProp("\t\ttopTriangle", CTCP_topTri, CTCP_eCal);
+        // printClkProp("\t\t\tprobTriangle", CTCP_probTri, CTCP_topTri);
+        // printClkProp("\tcheckEdge", CTCP_chkE, trussTime);
+        // printClkProp("\tupdateE", CTCP_upde, trussTime);
+        // // printClkProp("\tupdateV", CTCP_updv, trussTime);
+        // printClkProp("\treBuild", CTCP_reBd, trussTime);
     }
     cout << "\n------";
     printClkProp("Branch&Bound", brchBndTime, totalTime);
@@ -208,6 +208,7 @@ int main(int argc, char *argv[])
     cout << "finding maxmium " << tau << " clique in " << fullFileName << "\n";
     cout << "algotype: " << (algotype == algoType::core ? "core" : "truss")
          << "\n";
+    cout << "NO FAKE INFO!!!\n";
 
     printCliqueInfo(clique, g);
     printTimeInfo(algotype);

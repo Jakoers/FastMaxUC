@@ -509,30 +509,30 @@ extern Timer coPrueTime;
 extern Timer UBTime;
 extern Timer otherTime;
 
-extern Timer CTCP_oppo;
-extern Timer CTCP_vCal;
-extern Timer CTCP_eCal;
-extern Timer CTCP_chkE;
-extern Timer CTCP_updv;
-extern Timer CTCP_upde;
-extern Timer CTCP_reBd;
-extern Timer CTCP_topTri;
-extern Timer CTCP_probTri;
+// extern Timer CTCP_oppo;
+// extern Timer CTCP_vCal;
+// extern Timer CTCP_eCal;
+// extern Timer CTCP_chkE;
+// extern Timer CTCP_updv;
+// extern Timer CTCP_upde;
+// extern Timer CTCP_reBd;
+// extern Timer CTCP_topTri;
+// extern Timer CTCP_probTri;
 
-struct FakeInfo
-{
-    unsigned int fakeDegree;
-    prob_t       fakeProb;
+// struct FakeInfo
+// {
+//     unsigned int fakeDegree;
+//     prob_t       fakeProb;
 
-    FakeInfo(decltype(fakeDegree) d, decltype(fakeProb) p) :
-    fakeDegree(d), fakeProb(p)
-    {
-    }
+//     FakeInfo(decltype(fakeDegree) d, decltype(fakeProb) p) :
+//     fakeDegree(d), fakeProb(p)
+//     {
+//     }
 
-    FakeInfo(std::pair<decltype(fakeDegree), decltype(fakeProb)> p) :
-    fakeDegree(p.first), fakeProb(p.second)
-    {
-    }
-};
+//     FakeInfo(std::pair<decltype(fakeDegree), decltype(fakeProb)> p) :
+//     fakeDegree(p.first), fakeProb(p.second)
+//     {
+//     }
+// };
 
 } // namespace GraphNameSpace
