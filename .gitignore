@@ -10,3 +10,5 @@ others_data/
 externals/
 *.bash
 /bindata
+/pythonScript
+todo.md
