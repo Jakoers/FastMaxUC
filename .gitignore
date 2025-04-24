@@ -10,3 +10,4 @@ others_data/
 externals/
 *.bash
 /bindata
+/pythonScript
