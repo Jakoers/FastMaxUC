@@ -402,21 +402,21 @@ subUG &g, unsigned int ub)
         auto oldState = pc.saveState();
 
         pc.addToPart(v, g.getEdgesOf(v), tau / newProb);
-        if (pc.getCandidateSize() >= remain)
-        {
-            // max candidate probability
-            auto mcp = pc.getMaxCandProb(remain - 1);
+        // if (pc.getCandidateSize() >= remain)
+        // {
+        //     // max candidate probability
+        //     auto mcp = pc.getMaxCandProb(remain - 1);
 
-            // 需要从可选集中选出至少remain个点
-            // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
-            // (mcp^(remain-1))
+        //     // 需要从可选集中选出至少remain个点
+        //     // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
+        //     // (mcp^(remain-1))
 
-            auto redGreenProb = newProb * g.probCoff[remain - 1];
-            // redGreenProb      *= mcp ^ (remain - 1);
-            redGreenProb *= mcp;
-            redGreenProb  = tau / redGreenProb;
-            pc.prunByProb(redGreenProb, g.maxProb, remain);
-        }
+        //     auto redGreenProb = newProb * g.probCoff[remain - 1];
+        //     // redGreenProb      *= mcp ^ (remain - 1);
+        //     redGreenProb *= mcp;
+        //     redGreenProb  = tau / redGreenProb;
+        //     pc.prunByProb(redGreenProb, g.maxProb, remain);
+        // }
         brchUpdate.stop();
         if (pc.getCandidateSize() < remain)
         {
