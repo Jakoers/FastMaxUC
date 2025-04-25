@@ -402,21 +402,21 @@ subUG &g, unsigned int ub)
         auto oldState = pc.saveState();
 
         pc.addToPart(v, g.getEdgesOf(v), tau / newProb);
-        if (pc.getCandidateSize() >= remain)
-        {
-            // max candidate probability
-            auto mcp = pc.getMaxCandProb(remain - 1);
+        // if (pc.getCandidateSize() >= remain)
+        // {
+        //     // max candidate probability
+        //     auto mcp = pc.getMaxCandProb(remain - 1);
 
-            // 需要从可选集中选出至少remain个点
-            // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
-            // (mcp^(remain-1))
+        //     // 需要从可选集中选出至少remain个点
+        //     // 这些点的概率空间为tau / newProb / probCoff[remain-1] /
+        //     // (mcp^(remain-1))
 
-            auto redGreenProb = newProb * g.probCoff[remain - 1];
-            // redGreenProb      *= mcp ^ (remain - 1);
-            redGreenProb *= mcp;
-            redGreenProb  = tau / redGreenProb;
-            pc.prunByProb(redGreenProb, g.maxProb, remain);
-        }
+        //     auto redGreenProb = newProb * g.probCoff[remain - 1];
+        //     // redGreenProb      *= mcp ^ (remain - 1);
+        //     redGreenProb *= mcp;
+        //     redGreenProb  = tau / redGreenProb;
+        //     pc.prunByProb(redGreenProb, g.maxProb, remain);
+        // }
         brchUpdate.stop();
         if (pc.getCandidateSize() < remain)
         {
@@ -435,13 +435,13 @@ subUG &g, unsigned int ub)
             brchBound.start();
             // 利用color估计可选集内能否选出remain个顶点组成clique。
             // 概率限制为示意图的红线、蓝线和clique内部的概率
-            auto cub = colorUpperBound(pc, tau / newProb, g, remain);
+            // auto cub = colorUpperBound(pc, tau / newProb, g, remain);
             brchBound.stop();
-            if (!cub)
-            {
-                pc.delFromPart(oldState);
-                continue;
-            }
+            // if (!cub)
+            // {
+            //     pc.delFromPart(oldState);
+            //     continue;
+            // }
             nc = branch(pc, newProb, lb, tau, g, ub);
         }
 
@@ -527,9 +527,9 @@ void branchHelper(size_t lb, prob_t tau, UG &g, verticeSet_t &maxClique)
         helperCand.stop();
         helperclUB.start();
         colorMaxProb.resize(subg.maxColor + 1, PROB0);
-        auto cub = colorUpperBound(pc, tau, subg, lb - 1);
+        // auto cub = colorUpperBound(pc, tau, subg, lb - 1);
         helperclUB.stop();
-        if (!cub) continue;
+        // if (!cub) continue;
         Helperbrch.start();
         auto &&ans = branch(pc, PROB1, lb, tau, subg, ub);
         Helperbrch.stop();
