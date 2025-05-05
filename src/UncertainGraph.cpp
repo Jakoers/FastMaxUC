@@ -29,11 +29,14 @@ Timer GraphNameSpace::otherTime;
 
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
-    unsigned int    V;
-    unsigned int    E;
-    vector<size_t>  begins;
-    vector<size_t>  degrees;
-    vector<edgeEle> edges;
+    UncertainGraph g;
+
+    unsigned int E;
+
+    auto &V       = g.V;
+    auto &begins  = g.begins;
+    auto &degrees = g.degrees;
+    auto &edges   = g.edges;
 
     if (fileName.substr(fileName.find('.') + 1) == "bin")
     {
@@ -47,6 +50,11 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         char        flag;
         std::size_t unusedVar;
         unusedVar = fread(&flag, sizeof(flag), 1, f);
+        if (unusedVar == 0)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
 #if LOGPROB
         if (flag == 'P')
         {
@@ -65,20 +73,41 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         }
 #endif
         unusedVar = fread(&V, sizeof(V), 1, f);
+        if (unusedVar == 0)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
         begins.resize(V);
         degrees.resize(V);
         unusedVar = fread(&E, sizeof(E), 1, f);
+        if (unusedVar == 0)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
         edges.resize(E);
         unusedVar = fread(begins.data(), sizeof(begins[0]), V, f);
-        unusedVar = fread(degrees.data(), sizeof(degrees[0]), V, f);
-
-        for (auto i = 0U; i < V; i++)
+        if (unusedVar != V)
         {
-            unusedVar
-            = fread(edges.data() + begins[i], sizeof(edgeEle), degrees[i], f);
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
+        unusedVar = fread(degrees.data(), sizeof(degrees[0]), V, f);
+        if (unusedVar != V)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
         }
 
-        unusedVar++;
+        unusedVar = fread(edges.data(), sizeof(edgeEle), E, f);
+        if (unusedVar != E)
+        {
+            std::cerr << "File format error, egde size error: " << fileName
+                      << std::endl;
+            exit(1);
+        }
+
         fclose(f);
     }
     else
@@ -137,8 +166,7 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         }
     }
 
-    return UncertainGraph(
-    V, std::move(edges), std::move(begins), std::move(degrees));
+    return g;
 }
 
 void GraphNameSpace::saveToFile(
