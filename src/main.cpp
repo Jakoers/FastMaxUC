@@ -1,5 +1,6 @@
 #include "algo.hpp"
 #include "utils.hpp"
+#include "SystemHandler.hpp"
 
 #include <iostream>
 #include <iomanip>
@@ -227,7 +228,7 @@ int main(int argc, char *argv[])
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
     cout << "iterations: " << iteration << "\n";
     cout << "max subgraph size: " << BranchmaxDegree << "\n";
-
+    cout << get_peak_memory_usage() << "KB\n";
     if constexpr (isCSV) cout << ")\n";
     cout << endl;
 
