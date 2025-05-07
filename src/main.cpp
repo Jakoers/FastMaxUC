@@ -1,5 +1,6 @@
 #include "algo.hpp"
 #include "utils.hpp"
+#include "SystemHandler.hpp"
 
 #include <iostream>
 #include <iomanip>
@@ -127,7 +128,7 @@ void printCSVInfo(string const &filename, size_t ansSize)
     cout << std::scientific;
 
     cout << filename << "," << ansSize << "," << totalTime.elapsedTime() << ","
-         << iteration << "\n";
+         << iteration << "," << get_peak_memory_usage() << "\n";
 
     cout << fs;
     return;
@@ -227,7 +228,7 @@ int main(int argc, char *argv[])
     cout << "vertices size before B&B:" << verticeSize_beforeBB << "\n";
     cout << "iterations: " << iteration << "\n";
     cout << "max subgraph size: " << BranchmaxDegree << "\n";
-
+    cout << get_peak_memory_usage() << "KB\n";
     if constexpr (isCSV) cout << ")\n";
     cout << endl;
 
