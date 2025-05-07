@@ -159,16 +159,16 @@ public:
     unsigned int maxCoreNumber;
     unsigned int maxColor;
 
-    UncertainGraph(vID_t _V, decltype(edges) &&_edges,
-    decltype(begins) &&_begins, decltype(degrees) &&_degrees) :
-    V(_V), edges(_edges), begins(_begins), degrees(_degrees),
-    sortFlag(SortBy::Probability)
-    {
-        // FIXME: 支持一下0号点？
-        vertices.resize(V - 1);
-        std::iota(vertices.begin(), vertices.end(), 1U);
-        topCoreNumber.resize(0);
-    }
+    // UncertainGraph(vID_t _V, decltype(edges) &&_edges,
+    // decltype(begins) &&_begins, decltype(degrees) &&_degrees) :
+    // V(_V), edges(_edges), begins(_begins), degrees(_degrees),
+    // sortFlag(SortBy::Probability)
+    // {
+    //     // FIXME: 支持一下0号点？
+    //     vertices.resize(V - 1);
+    //     std::iota(vertices.begin(), vertices.end(), 1U);
+    //     topCoreNumber.resize(0);
+    // }
 
     auto getVertexDegree(vID_t v) const { return degrees[v]; }
 
@@ -412,6 +412,8 @@ public:
 
 private:
     void reBuild(std::vector<bool> const &vertRemoved);
+
+    UncertainGraph() = default;
 };
 
 UncertainGraph readFromFile(std::string_view filename);
