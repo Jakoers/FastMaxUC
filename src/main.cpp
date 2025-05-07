@@ -128,7 +128,7 @@ void printCSVInfo(string const &filename, size_t ansSize)
     cout << std::scientific;
 
     cout << filename << "," << ansSize << "," << totalTime.elapsedTime() << ","
-         << iteration << "\n";
+         << iteration << "," << get_peak_memory_usage() << "\n";
 
     cout << fs;
     return;
