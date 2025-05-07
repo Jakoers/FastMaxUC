@@ -27,13 +27,28 @@ Timer GraphNameSpace::coPrueTime;
 Timer GraphNameSpace::UBTime;
 Timer GraphNameSpace::otherTime;
 
+/**
+ * @brief Read the uncertain graph from file.
+ *
+ * NOTE: Theoretically, it can support vertices numbered 0. However, because the
+ * heuristic effect is not good after adding the vertex numbered 0, it does not
+ * support reading the existing vertex numbered 0.
+ *
+ * @param fileName
+ * @return UncertainGraph
+ */
 UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 {
-    unsigned int    V;
-    unsigned int    E;
-    vector<size_t>  begins;
-    vector<size_t>  degrees;
-    vector<edgeEle> edges;
+    UncertainGraph g;
+
+    unsigned int E;
+
+    auto &V       = g.V;
+    auto &begins  = g.begins;
+    auto &degrees = g.degrees;
+    auto &edges   = g.edges;
+
+    std::size_t readCount;
 
     if (fileName.substr(fileName.find('.') + 1) == "bin")
     {
@@ -44,9 +59,13 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 
-        char        flag;
-        std::size_t unusedVar;
-        unusedVar = fread(&flag, sizeof(flag), 1, f);
+        char flag;
+        readCount = fread(&flag, sizeof(flag), 1, f);
+        if (readCount == 0)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
 #if LOGPROB
         if (flag == 'P')
         {
@@ -64,21 +83,44 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 #endif
-        unusedVar = fread(&V, sizeof(V), 1, f);
+        readCount = fread(&V, sizeof(V), 1, f);
+        if (readCount == 0)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
+        g.vertices.resize(V - 1);
+        std::iota(g.vertices.begin(), g.vertices.end(), 1U);
         begins.resize(V);
         degrees.resize(V);
-        unusedVar = fread(&E, sizeof(E), 1, f);
-        edges.resize(E);
-        unusedVar = fread(begins.data(), sizeof(begins[0]), V, f);
-        unusedVar = fread(degrees.data(), sizeof(degrees[0]), V, f);
-
-        for (auto i = 0U; i < V; i++)
+        readCount = fread(&E, sizeof(E), 1, f);
+        if (readCount == 0)
         {
-            unusedVar
-            = fread(edges.data() + begins[i], sizeof(edgeEle), degrees[i], f);
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
+        edges.resize(E);
+        readCount = fread(begins.data(), sizeof(begins[0]), V, f);
+        if (readCount != V)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
+        }
+        readCount = fread(degrees.data(), sizeof(degrees[0]), V, f);
+        if (readCount != V)
+        {
+            std::cerr << "File format error: " << fileName << std::endl;
+            exit(1);
         }
 
-        unusedVar++;
+        readCount = fread(edges.data(), sizeof(edgeEle), E, f);
+        if (readCount != E)
+        {
+            std::cerr << "File format error, egde size error: " << fileName
+                      << std::endl;
+            exit(1);
+        }
+
         fclose(f);
     }
     else
@@ -99,20 +141,25 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             exit(1);
         }
 
-        auto readCount = sscanf(buffer, "%d %d", &V, &E);
+        readCount = sscanf(buffer, "%d %d", &V, &E);
         if (readCount != 2)
         {
             cerr << "error in readFromFile" << endl;
             exit(1);
         }
+        g.vertices.resize(V - 1);
+        std::iota(g.vertices.begin(), g.vertices.end(), 1U);
         begins.resize(V);
-        degrees.resize(V);
-        vector<vector<edgeEle>> tempEdges(V);
-        edges.reserve(E);
+        degrees.resize(V, 0);
+        // vector<vector<edgeEle>> tempEdges(V);
+        edges.resize(2 * E);
 
+        // 先计算每个顶点的度数，再保存边
+        // 先保存文件的位置
+        auto fpos = ftell(f);
         for (auto i = 0U; i < E; i++)
         {
-            int    u, v;
+            vID_t  u, v;
             double p;
             ptr = fgets(buffer, 128, f);
             if (ptr != buffer)
@@ -120,25 +167,50 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
                 cerr << "error in readFromFile" << endl;
                 exit(1);
             }
-            sscanf(buffer, "%d %d %lf", &u, &v, &p);
+            readCount = sscanf(buffer, "%d %d %lf", &u, &v, &p);
+            if (readCount != 3)
+            {
+                cerr << "error in readFromFile" << endl;
+                exit(1);
+            }
             if (u == v) continue;
-            tempEdges[u].emplace_back(v, double2Prob(p));
-            tempEdges[v].emplace_back(u, double2Prob(p));
+            degrees[u]++;
+            degrees[v]++;
         }
-        fclose(f);
-
+        decltype(E) cur = 0;
         for (auto v = 0U; v < V; v++)
         {
-            begins[v]  = edges.size();
-            degrees[v] = tempEdges[v].size();
-            auto &row  = tempEdges[v];
-            std::sort(row.begin(), row.end(), probGreater);
-            std::copy(row.begin(), row.end(), std::back_inserter(edges));
+            begins[v]  = cur;
+            cur       += degrees[v];
+        }
+        // 回到边的开始的位置
+        fseek(f, fpos, SEEK_SET);
+        for (auto i = 0U; i < E; i++)
+        {
+            vID_t  u, v;
+            double p;
+            // 之前检查过了，这就不检查了
+            ptr       = fgets(buffer, 128, f);
+            readCount = sscanf(buffer, "%d %d %lf", &u, &v, &p);
+            if (u == v) continue;
+            assert(begins[u] < 2 * E && begins[v] < 2 * E);
+            edges[begins[u]++] = {v, double2Prob(p)};
+            edges[begins[v]++] = {u, double2Prob(p)};
+        }
+
+        fclose(f);
+
+        cur = 0;
+        for (auto v = 0U; v < V; v++)
+        {
+            begins[v]  = cur;
+            cur       += degrees[v];
+            std::sort(edges.begin() + begins[v],
+            edges.begin() + begins[v] + degrees[v], probGreater);
         }
     }
 
-    return UncertainGraph(
-    V, std::move(edges), std::move(begins), std::move(degrees));
+    return g;
 }
 
 void GraphNameSpace::saveToFile(
