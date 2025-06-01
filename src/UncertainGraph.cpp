@@ -49,8 +49,15 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
     auto &edges   = g.edges;
 
     std::size_t readCount;
-
-    if (fileName.substr(fileName.find('.') + 1) == "bin")
+    if (auto ext = fileName.find_last_of('.'); ext == std::string::npos)
+    {
+        std::cerr
+        << "Unable to determine data type: missing filename extension in \""
+        << fileName << "\""
+        << std::endl;
+        exit(1);
+    }
+    else if (fileName.substr(ext + 1) == "bin")
     {
         auto f = fopen(fileName.data(), "rb");
         if (f == NULL)
