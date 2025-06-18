@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(MaximumkTauClique CXX)
+project(FastMaxUC CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
@@ -30,8 +30,8 @@ target_link_libraries(UncertainGraph PUBLIC Prob_t)
 add_library(algo STATIC ${SOURCE_DIR}/algo.cpp)
 target_link_libraries(algo PUBLIC Prob_t)
 
-add_executable(MaximumKTauClique ${SOURCE_DIR}/main.cpp)
-target_link_libraries(MaximumKTauClique algo UncertainGraph)
+add_executable(FastMaxUC ${SOURCE_DIR}/main.cpp)
+target_link_libraries(FastMaxUC algo UncertainGraph)
 
 add_executable(CheckAns ${SOURCE_DIR}/checkAns.cpp)
 target_link_libraries(CheckAns UncertainGraph)
