@@ -5,6 +5,7 @@
 
 #if defined(_WIN32)
 #    include <windows.h>
+#    include <psapi.h>
 
 std::size_t get_peak_memory_usage()
 {
