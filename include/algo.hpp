@@ -6,7 +6,7 @@
 #include <unordered_set>
 #include <concepts>
 
-#include <bits/stl_heap.h>
+#include <algorithm>
 
 namespace GraphNameSpace
 {
