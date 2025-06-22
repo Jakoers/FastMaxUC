@@ -4,11 +4,6 @@ project(FastMaxUC CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED on)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -march=native")
-# IF (CMAKE_SYSTEM_NAME MATCHES "Linux")
-#     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fno-omit-frame-pointer -fsanitize=address")
-# ENDIF (CMAKE_SYSTEM_NAME MATCHES "Linux")
-
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib)
 
@@ -18,6 +13,24 @@ set(SOURCE_DIR ${PROJECT_SOURCE_DIR}/src)
 set(INCLUDE_DIR ${PROJECT_SOURCE_DIR}/include)
 set(TEST_DIR ${PROJECT_SOURCE_DIR}/test)
 set(DATA_DIR ${PROJECT_SOURCE_DIR}/data)
+
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra -march=native)
+    if ((CMAKE_BUILD_TYPE STREQUAL "Debug") AND NOT MINGW)
+        add_compile_options(-fno-omit-frame-pointer -fsanitize=address)
+        add_link_options(-fsanitize=address)
+    endif()
+endif()
+
+# MSVC
+if (MSVC)
+    add_compile_options(/W4 /permissive- /Zc:preprocessor /utf-8)
+    if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+        add_compile_options(/fsanitize=address)
+        add_link_options(/INFERASANLIBS /fsanitize=address)
+    endif()
+endif()
+
 
 add_library(Prob_t INTERFACE ${INCLUDE_DIR}/prob.hpp)
 if(LOGPROB)
