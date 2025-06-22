@@ -314,9 +314,9 @@ public:
     {
         auto d = 0U;
         auto q = PROB1;
-        for (auto [v, p] : getEdgesOf(v))
+        for (auto [u, p] : getEdgesOf(v))
         {
-            if (deleted[v]) continue;
+            if (deleted[u]) continue;
             q *= p;
             if (q < tau) break;
             ++d;

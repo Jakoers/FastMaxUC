@@ -469,7 +469,7 @@ unsigned int lb, std::vector<bool> const &visited)
         }
     }
 
-    for (auto v : vertices) buff[v] = false;
+    for (auto u : vertices) buff[u] = false;
     coPrueTime.stop();
 
     UBTime.start();
