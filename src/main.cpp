@@ -151,8 +151,7 @@ int main(int argc, char *argv[])
     }
 
     auto      curTime = time(NULL);
-    struct tm curTimeStruct_s;
-    auto      curTimeStruct = localtime_r(&curTime, &curTimeStruct_s);
+    auto curTimeStruct = std::localtime(&curTime);
 
     readGraphTimer.start();
     auto g = readFromFile(argv[1]);
