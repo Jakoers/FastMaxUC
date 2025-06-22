@@ -4,7 +4,8 @@ This project provides C++ implementations and tools for solving the Maximum k-Ta
 
 ## Requirements
 
-- C++20 compliant compiler (e.g., GCC 10+, Clang 11+, MSVC 2019+)
+- C++20 compliant compiler (e.g., GCC 10+, Clang 11+)
+  - MSVC may not be able to compile this project.
 - CMake 3.22 or newer
 
 A modern toolchain is recommended on Linux, macOS, or Windows.
