@@ -6,7 +6,9 @@
 #include <cassert>
 #include <ostream>
 
+#ifndef LOGPROB
 #define LOGPROB 1
+#endif
 
 namespace GraphNameSpace
 {

@@ -34,7 +34,12 @@ endif()
 
 add_library(Prob_t INTERFACE ${INCLUDE_DIR}/prob.hpp)
 if(LOGPROB)
+    message("enable LOGPROB")
+    target_compile_definitions(Prob_t INTERFACE LOGPROB=1)
     target_link_libraries(Prob_t INTERFACE m)
+else()
+    message("disable LOGPROB")
+    target_compile_definitions(Prob_t INTERFACE LOGPROB=0)
 endif()
 
 add_library(UncertainGraph STATIC ${SOURCE_DIR}/UncertainGraph.cpp ${SOURCE_DIR}/CTCP.cpp)
