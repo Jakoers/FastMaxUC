@@ -146,7 +146,7 @@ public:
 #endif
     }
 
-    constexpr prob_t getRealProb() const noexcept(noexcept(isValid))
+    constexpr prob_t getRealProb() const noexcept(noexcept(isValid()))
     {
         if (isValid()) return p;
         else return -p;
