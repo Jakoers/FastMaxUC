@@ -112,14 +112,6 @@ CanSet_t &can, UG const &g, unsigned int const coreNum)
     return;
 }
 
-static inline void CandCorePrun(
-CanSet_t &can, subUG const &g, unsigned int const coreNum)
-{
-    std::erase_if(
-    can, [&](CanSetEle &c) { return g.coreNum[c.vertex] < coreNum; });
-    return;
-}
-
 unsigned int colorUpperBound(
 CanSet_t const &candidate, prob_t const tau, subUG &g)
 {
@@ -216,7 +208,7 @@ static verticeSet_t genHeurDgre(UG &g, prob_t tau)
         while (!newCandidate.empty())
         {
             std::sort(newCandidate.begin(), newCandidate.end(),
-            [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
+            [](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
             auto [u, p] = newCandidate.back();
             cur.emplace(u);
             curProb      *= p;
@@ -248,7 +240,7 @@ UG &g, prob_t tau, CanSet_t candidate, unsigned int &lb)
         while (!newCandidate.empty())
         {
             std::sort(newCandidate.begin(), newCandidate.end(),
-            [&g](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
+            [](CanSetEle a, CanSetEle b) { return a.prob < b.prob; });
             auto [v, p] = newCandidate.back();
             newCandidate.pop_back();
             cur.emplace(v);
