@@ -69,6 +69,10 @@ extern size_t BranchmaxDegree;
 
 extern Timer fastCoreTime;
 
+/**
+ * @brief A heap that can read all elements directly.
+ *
+ */
 class myLittleHeap
 {
 public:
@@ -96,6 +100,11 @@ public:
 
     void clear() { c.clear(); }
 
+    /**
+     * @brief Get all elements stored in the heap.
+     *
+     * @return std::vector<prob_t> const&
+     */
     std::vector<prob_t> const &get() const { return c; }
 
 private:
@@ -105,6 +114,13 @@ private:
 class PartCand
 {
 public:
+    /**
+     * @brief
+     *
+     * @param capacity The maximum size of the partial set and candidate set. If
+     * there are too many elements when using, an index out-of-bounds error will
+     * occur.
+     */
     PartCand(unsigned int capacity) : capacity(capacity)
     {
         list.resize(capacity + 1);
@@ -112,13 +128,13 @@ public:
     }
 
     /**
-     * @brief Set the Part Cand object
+     * @brief Clear both the partial and candidate sets. Then place vertex v
+     * into the partial set and add its neighbors to the cnadidate set.
      *
-     * @param edges subUG的0号点的边
+     * @param edges v's edges set
      */
     void setPartCand(std::span<edgeEle const> const &edges)
     {
-        // unsigned int n = edges.size();
         list[0] = {0, PROB1};
         pos[0]  = 0;
         log.clear();
@@ -135,7 +151,6 @@ public:
         }
 
         CBound = curPos;
-        // while (curPos <= capacity) pos[curPos++] = capacity + 1;
     }
 
     bool isInPartitial(vID_t v) const noexcept { return pos[v] < PBound; }
@@ -145,8 +160,10 @@ public:
         return pos[v] >= PBound && pos[v] < CBound;
     }
 
-    // unsigned int getCPos() const { return CBound; }
-
+    /**
+     * @brief An internal helper class for maintaining state.
+     *
+     */
     struct state
     {
         unsigned int CBound;
@@ -155,6 +172,11 @@ public:
 
     state saveState() const noexcept { return {CBound, log.size()}; }
 
+    /**
+     * @brief Restore the state based on the given state parameter.
+     *
+     * @param state The state obtained from saveState().
+     */
     void restore(state state)
     {
         CBound = state.CBound;
@@ -167,11 +189,13 @@ public:
     }
 
     /**
-     * @brief 将可选集的v加入到已选集中并更新可选集
+     * @brief Add vertex v from the candidate set to the partial set and update
+     * the candidate set accordingly.
      *
-     * @param v
-     * @param edges v的边集
-     * @param tau
+     * @param v a vertex in the candidate set
+     * @param edges the edges of v
+     * @param tau The minimum candidate probability of vertices in the new
+     * candidate set.
      */
     void addToPart(vID_t v, std::span<edgeEle const> const &edges, prob_t tau)
     {
@@ -196,6 +220,13 @@ public:
         CBound = newCBound;
     }
 
+    /**
+     * @brief Get the product of the k largest candidate probabilities in the
+     * candidate set.
+     *
+     * @param k
+     * @return prob_t
+     */
     prob_t getMaxCandProb(unsigned int k = 1U) const
     {
         if (k == 0U) return PROB1;
@@ -217,7 +248,8 @@ public:
     }
 
     /**
-     * @brief 将最后加入已选集的顶点删除，并恢复状态
+     * @brief Restore to oldstate and remove vertex v, which was newly added to
+     * the partial set, from the candidate set.
      *
      * @param oldState
      */
@@ -265,9 +297,9 @@ public:
     bool isCandidateEmpty() const noexcept { return CBound == PBound; }
 
     void prunByProb(prob_t target, std::vector<prob_t> const &maxProb,
-    std::vector<prob_t> const &probCoff, unsigned int remain)
+    std::vector<prob_t> const &probTable, unsigned int remain)
     {
-        target      /= probCoff[remain - 1];
+        target      /= probTable[remain - 1];
         auto curPos  = PBound;
         for (unsigned int i = PBound; i < CBound; i++)
         {
@@ -283,12 +315,15 @@ public:
 
     /**
      * @brief
-     * 检查可选集内的所有顶点，若该顶点无法与可选集内其他顶点构成概率足够大的k-clique，删除该顶点。
-     * 用该顶点在子图g中的最大概率估计它与可选集内其他顶点的边的概率。
+     * Check all vertices in the candidate set. If a vertex cannot form a
+     * k-clique with sufficiently high probability with other vertices in the
+     * candidate set, remove it. Estimate the edge probabilities between this
+     * vertex and others in the candidate set using its maximum edge probability
+     * in the subgraph g.
      *
-     * @param target 示意图内红线和绿线的最大概率容量
-     * @param maxProb 每个点的最大概率
-     * @param k
+     * @param target The minimum value of p_red multiplied by p_green.
+     * @param maxProb The maximum edge probability of each vertex.
+     * @param k The number of vertices to be selected from the candidate set.
      */
     void prunByProb(
     prob_t target, std::vector<prob_t> const &maxProb, unsigned int k)
@@ -315,7 +350,7 @@ public:
      *
      * @param target
      * @param coreNums
-     * @return true 已选集有core number 小于target的点
+     * @return true The partial set contains vertices with a core number less than the target.
      * @return false
      */
     bool checkByCoreNum(

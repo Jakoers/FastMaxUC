@@ -15,9 +15,6 @@ using std::vector;
 
 using std::sort;
 
-// 如果是对数概率，那么概率比0大就是被删除
-// 如果是原概率，那么概率比0小就是被删除
-
 Timer GraphNameSpace::CTCP_oppo;
 Timer GraphNameSpace::CTCP_vCal;
 Timer GraphNameSpace::CTCP_eCal;
@@ -41,7 +38,7 @@ static inline bool isValidEdge(vector<edgeEle>::const_iterator it)
 static inline bool isValidEdge(edgeEle e) { return e.p.isValid(); }
 
 std::pair<unsigned int, prob_t> getTopNeighbors_vID(vID_t v, prob_t tau,
-std::vector<bool> const &vertRemoved, UncertainGraph const &g)
+    std::vector<bool> const &vertRemoved, UncertainGraph const &g)
 {
     assert(g.sortFlag == UncertainGraph::SortBy::VertexID);
 
@@ -64,8 +61,8 @@ std::vector<bool> const &vertRemoved, UncertainGraph const &g)
     return {d, lowProb};
 }
 
-std::pair<unsigned int, prob_t> UncertainGraph::getTopTriangle(
-vID_t v, vID_t u, prob_t p, prob_t tau, vector<bool> const &vertRemoved) const
+std::pair<unsigned int, prob_t> UncertainGraph::getTopTriangle(vID_t v, vID_t u,
+    prob_t p, prob_t tau, vector<bool> const &vertRemoved) const
 {
     assert(sortFlag == SortBy::VertexID);
     tau /= p;
@@ -101,17 +98,19 @@ vID_t v, vID_t u, prob_t p, prob_t tau, vector<bool> const &vertRemoved) const
 }
 
 /**
- * @brief 获取边(v,u)的top 三角形
+ * @brief Get the top triangles of edge (v, u).
  *
  * @param u
  * @param p
  * @param tau
  * @param lb
- * @param vNeighbors v的到其他点的边的概率，PROB0表示不存在
+ * @param vNeighbors The edge probabilities between `v` and other vertices,
+ * where `PROB0` indicates non-existence.
  * @return std::pair<unsigned int, prob_t>
  */
 std::pair<unsigned int, prob_t> UncertainGraph::getTopTriangle(vID_t u,
-prob_t p, prob_t tau, unsigned int lb, vector<prob_t> const &vNeighbors) const
+    prob_t p, prob_t tau, unsigned int lb,
+    vector<prob_t> const &vNeighbors) const
 {
     CTCP_topTri.start();
     assert(sortFlag == SortBy::VertexID);
@@ -153,11 +152,11 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
 {
     assert(this->sortFlag == SortBy::VertexID);
 
-    // 避免调用构造函数
-    FakeInfo *fakeVert
-    = static_cast<FakeInfo *>((malloc(sizeof(FakeInfo) * this->V)));
-    FakeInfo *fakeEdge
-    = static_cast<FakeInfo *>((malloc(sizeof(FakeInfo) * this->edges.size())));
+    // To avoid invoking the constructor.
+    FakeInfo *fakeVert =
+        static_cast<FakeInfo *>((malloc(sizeof(FakeInfo) * this->V)));
+    FakeInfo *fakeEdge = static_cast<FakeInfo *>(
+        (malloc(sizeof(FakeInfo) * this->edges.size())));
 
     auto const coreBound  = cliqueBound - 1;
     auto const trussBound = cliqueBound - 2;
@@ -165,12 +164,12 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
     queue<std::pair<vID_t, size_t>> queueEdge;
 
     vector<bool> vertRemoved(this->V, true);
-    vector<bool> edgeRemoved(edges.size(), false); // 为true时边被删除并处理完成
+    // When true, the edge is deleted and processed completely.
+    vector<bool> edgeRemoved(edges.size(), false);
     for (auto v : vertices) vertRemoved[v] = false;
 
     CTCP_oppo.start();
 
-    // 希望边的数量不要超过unsigned int
     assert(edges.size() < std::numeric_limits<unsigned int>::max());
     vector<unsigned int> opposite(edges.size());
 
@@ -181,7 +180,7 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
             for (auto vt = getEdgesOf_it(v); vt; vt++)
             {
                 auto u = vt->v;
-                if (u > v) break; // (1,2)的pos由(2,1)设定
+                if (u > v) break; // The position of (1, 2) is set by (2, 1).
                 if (vertRemoved[u]) continue;
 
                 auto ut = edges.begin() + begins[u] + curPos[u];
@@ -199,7 +198,8 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
     }
     CTCP_oppo.stop();
 
-    // 删除点w的所有边，按照需要更新所有id比w小的点
+    // Delete all edges of vertex `w`, and update all vertices with IDs smaller
+    // than `w` as needed.
     auto const deleteVert_bound = [&](vID_t w)
     {
         auto const &f = [&](auto &&self, vID_t v, vID_t maxID) -> void
@@ -208,7 +208,7 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
             {
                 auto u = it->v;
                 if (vertRemoved[u] || !isValidEdge(*it)) continue;
-                // 保证每个计算过的点的度数合法
+                // Ensure that the degree of each computed vertex is valid.
                 assert(u > maxID || fakeVert[u].fakeDegree <= degrees[u]);
 
                 auto jt       = edges.begin() + opposite[it - edges.begin()];
@@ -223,8 +223,8 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
                     {
                         fakeVert[u].fakeDegree--;
                         if (fakeVert[u].fakeDegree < coreBound)
-                            fakeVert[u]
-                            = getTopNeighbors_vID(u, tau, vertRemoved, *this);
+                            fakeVert[u] =
+                                getTopNeighbors_vID(u, tau, vertRemoved, *this);
                         if (fakeVert[u].fakeDegree < coreBound)
                         {
                             vertRemoved[u] = true;
@@ -258,10 +258,12 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
         {
             auto u = it->v;
             if (vertRemoved[u] || u < v) continue;
-            assert(isValidEdge(*it)); // 如果it无效，说明是之前删的，则有u<v
+            // If `it` is invalid, it means it was deleted earlier, in which
+            // case u < v.
+            assert(isValidEdge(*it));
             auto offset = it - edges.begin();
-            fakeEdge[offset]
-            = getTopTriangle(u, it->p, tau, trussBound, vNeighbors);
+            fakeEdge[offset] =
+                getTopTriangle(u, it->p, tau, trussBound, vNeighbors);
             if (fakeEdge[offset].fakeDegree < trussBound)
             {
                 queueEdge.emplace(v, offset);
@@ -276,8 +278,8 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
                 {
                     fakeVert[v].fakeDegree--;
                     if (fakeVert[v].fakeDegree < coreBound)
-                        fakeVert[v]
-                        = getTopNeighbors_vID(v, tau, vertRemoved, *this);
+                        fakeVert[v] =
+                            getTopNeighbors_vID(v, tau, vertRemoved, *this);
                     if (fakeVert[v].fakeDegree < coreBound)
                     {
                         vertRemoved[v] = true;
@@ -325,21 +327,21 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
     };
 
     /**
-     * @brief 三角形uvw，边u,v被删除，要检查边v,w。
+     * @brief For the triangle uvw, if the edge (u,v) is deleted, the edge (v,w)
+     * needs to be checked.
      *
-     * @param it 边v,w
-     * @param cur 边v,u
-     * @param that 边u,w
+     * @param it edge (v,w)
+     * @param cur edge (v,u)
+     * @param that edge (u,w)
      */
-    auto checkEdge
-    = [&](vID_t v, vector<edgeEle>::iterator it, vector<edgeEle>::iterator cur,
-      vector<edgeEle>::iterator that) -> void
+    auto checkEdge = [&](vID_t v, vector<edgeEle>::iterator it,
+                         vector<edgeEle>::iterator cur,
+                         vector<edgeEle>::iterator that) -> void
     {
         if (vertRemoved[v] || !isValidEdge(it)) return;
         CTCP_chkE.start();
         auto w         = it->v;
         auto curOffset = it - edges.begin();
-        // 保持 v 指向 w
         if (v > w)
         {
             std::swap(v, w);
@@ -348,8 +350,8 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
         }
         assert(isValidEdge(it));
 
-        if (cur->p.getRealProb() * that->p.getRealProb()
-            >= fakeEdge[curOffset].fakeProb)
+        if (cur->p.getRealProb() * that->p.getRealProb() >=
+            fakeEdge[curOffset].fakeProb)
         {
             auto &fakePos = fakeEdge[curOffset];
             assert(fakePos.fakeDegree >= trussBound);
@@ -385,14 +387,16 @@ void UncertainGraph::CTCP(unsigned int const cliqueBound, prob_t const tau)
         assert(!isValidEdge(cur));
         for (auto vt = getEdgesOf_it(v), ut = getEdgesOf_it(u); vt && ut;)
         {
-            if (vt->v < ut->v || vertRemoved[vt->v]
-                || edgeRemoved[vt - edges.begin()])
+            if (vt->v < ut->v ||
+                vertRemoved[vt->v] ||
+                edgeRemoved[vt - edges.begin()])
             {
                 vt++;
                 continue;
             }
-            else if (vt->v > ut->v || vertRemoved[ut->v]
-                     || edgeRemoved[ut - edges.begin()])
+            else if (vt->v > ut->v ||
+                     vertRemoved[ut->v] ||
+                     edgeRemoved[ut - edges.begin()])
             {
                 ut++;
                 continue;
@@ -428,7 +432,7 @@ void UncertainGraph::reBuild(vector<bool> const &vertRemoved)
             degrees[v] = 0;
             continue;
         }
-        auto tempBegin = curPos; // getEdgesOf需要原来的begins
+        auto tempBegin = curPos; // `getEdgesOf` requires the original `begins`.
         for (auto e : getEdgesOf(v))
         {
             if (vertRemoved[e.v]) continue;

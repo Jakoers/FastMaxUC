@@ -129,12 +129,6 @@ public:
     constexpr bool operator==(prob_t rhs) const noexcept
     {
         return p == rhs.p;
-        // HACK
-        // ! 我赌它可以直接比较
-        // auto a = std::fabs(p - rhs.p);
-        // auto b = std::numeric_limits<decltype(p)>::epsilon()
-        //        * std::fabs(std::max(p, rhs.p));
-        // return a <= b;
     }
 
     constexpr void setInvalid() noexcept { p = -p; }

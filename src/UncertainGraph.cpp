@@ -52,9 +52,8 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
     if (auto ext = fileName.find_last_of('.'); ext == std::string::npos)
     {
         std::cerr
-        << "Unable to determine data type: missing filename extension in \""
-        << fileName << "\""
-        << std::endl;
+            << "Unable to determine data type: missing filename extension in \""
+            << fileName << "\"" << std::endl;
         exit(1);
     }
     else if (fileName.substr(ext + 1) == "bin")
@@ -76,17 +75,17 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
 #if LOGPROB
         if (flag == 'P')
         {
-            cerr << "The program can only process logarithmic probabilities, "
-                    "but the binary file stores the raw probabilities."
-                 << endl;
+            cerr
+                << "The program can only process logarithmic probabilities, " "but the binary file stores the raw probabilities."
+                << endl;
             exit(1);
         }
 #else
         if (flag == 'L')
         {
-            cerr << "The program can only process raw probabilities, but the "
-                    "binary file stores logarithmic probabilities."
-                 << endl;
+            cerr
+                << "The program can only process raw probabilities, but the " "binary file stores logarithmic probabilities."
+                << endl;
             exit(1);
         }
 #endif
@@ -161,9 +160,9 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
         // vector<vector<edgeEle>> tempEdges(V);
         edges.resize(2 * E);
 
-        // 先计算每个顶点的度数，再保存边
-        // 先保存文件的位置
+        // First save the location of the file.
         auto fpos = ftell(f);
+        // First calculate the degree of each vertex, then save the edges.
         for (auto i = 0U; i < E; i++)
         {
             vID_t  u, v;
@@ -190,7 +189,6 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             begins[v]  = cur;
             cur       += degrees[v];
         }
-        // 回到边的开始的位置
         fseek(f, fpos, SEEK_SET);
         for (auto i = 0U; i < E; i++)
         {
@@ -213,15 +211,15 @@ UncertainGraph GraphNameSpace::readFromFile(std::string_view fileName)
             begins[v]  = cur;
             cur       += degrees[v];
             std::sort(edges.begin() + begins[v],
-            edges.begin() + begins[v] + degrees[v], probGreater);
+                edges.begin() + begins[v] + degrees[v], probGreater);
         }
     }
 
     return g;
 }
 
-void GraphNameSpace::saveToFile(
-UncertainGraph const &g, std::string_view filename)
+void GraphNameSpace::saveToFile(UncertainGraph const &g,
+    std::string_view                                  filename)
 {
     auto f = fopen(filename.data(), "wb");
 #if LOGPROB
@@ -294,8 +292,8 @@ void UncertainGraph::toTopKTauCore(size_t k, prob_t tau)
     return;
 }
 
-vector<vID_t> UncertainGraph::topKCoreDecompose(
-unsigned int k, prob_t tau, vector<vID_t> &vertices)
+vector<vID_t> UncertainGraph::topKCoreDecompose(unsigned int k, prob_t tau,
+    vector<vID_t> &vertices)
 {
     FakeInfo *fakeVert = static_cast<FakeInfo *>(malloc(sizeof(FakeInfo) * V));
     vector<bool> deleted(V, true);
@@ -354,8 +352,8 @@ unsigned int k, prob_t tau, vector<vID_t> &vertices)
     return degeneracyOrder;
 }
 
-void UncertainGraph::colorize(
-std::vector<vID_t> const &order, unsigned int coreNum)
+void UncertainGraph::colorize(std::vector<vID_t> const &order,
+    unsigned int                                        coreNum)
 {
     color                 = vector<unsigned int>(V, 0);
     auto         maxColor = topCoreNumber[order.back()] + 1;
@@ -364,8 +362,7 @@ std::vector<vID_t> const &order, unsigned int coreNum)
     {
         int v = *it;
 
-        // 所有的函数调用都传的degeneracy order
-        // if (topCoreNumber[v] < coreNum) continue;
+        // All function calls pass in an order that is the degeneracy order.
         if (topCoreNumber[v] < coreNum) break;
         for (auto [u, _] : getEdgesOf(v)) colorCount[color[u]] = true;
         for (unsigned int c = 1U; c <= maxColor; ++c)
@@ -388,14 +385,16 @@ std::vector<vID_t> const &order, unsigned int coreNum)
 }
 
 unsigned int subUG::getSubGraph(vID_t v, UncertainGraph const &g, prob_t tau,
-unsigned int lb, std::vector<bool> const &visited)
+    unsigned int lb, std::vector<bool> const &visited)
 {
     EGOtime.start();
 
     getVerticesTime.start();
     maxProb.clear();
     backward.clear();
-    // foreward[v] = 0; //! 防止出现重复的跟0相关的边，v不放入foreward
+    //! To prevent duplicate edges related to 0, v is not added to the forward
+    //! set.
+    // foreward[v] = 0;
     backward.push_back(v);
     edges.clear();
     begins.clear();
@@ -458,8 +457,8 @@ unsigned int lb, std::vector<bool> const &visited)
         {
             auto b = edges.begin() + begins[u0];
             auto e = b + degrees[u0];
-            auto newEnd
-            = std::remove_if(b, e, [&](edgeEle e) { return !buff[e.v]; });
+            auto newEnd =
+                std::remove_if(b, e, [&](edgeEle e) { return !buff[e.v]; });
             degrees[u0] = newEnd - b;
             if (degrees[u0] < lb - 1)
             {
@@ -486,8 +485,8 @@ unsigned int lb, std::vector<bool> const &visited)
             maxProb[u] = std::max(maxProb[u], p);
         }
     }
-    unsigned int upperBound
-    = std::floor((1 + std::sqrt(1 + 8 * topProb.size())) / 2);
+    unsigned int upperBound =
+        std::floor((1 + std::sqrt(1 + 8 * topProb.size())) / 2);
     edgeStack.reserve(topProb.size());
     while (!topProb.empty())
     {
@@ -502,7 +501,7 @@ unsigned int lb, std::vector<bool> const &visited)
             curProb *= edgeStack.back();
             edgeStack.pop_back();
         }
-        probCoff[i] = curProb;
+        probTable[i] = curProb;
         if (curProb < tau) upperBound = i - 1;
     }
     edgeStack.clear();

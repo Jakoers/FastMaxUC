@@ -159,17 +159,6 @@ public:
     unsigned int maxCoreNumber;
     unsigned int maxColor;
 
-    // UncertainGraph(vID_t _V, decltype(edges) &&_edges,
-    // decltype(begins) &&_begins, decltype(degrees) &&_degrees) :
-    // V(_V), edges(_edges), begins(_begins), degrees(_degrees),
-    // sortFlag(SortBy::Probability)
-    // {
-    //     // FIXME: 支持一下0号点？
-    //     vertices.resize(V - 1);
-    //     std::iota(vertices.begin(), vertices.end(), 1U);
-    //     topCoreNumber.resize(0);
-    // }
-
     auto getVertexDegree(vID_t v) const { return degrees[v]; }
 
     auto getEdgesOf(vID_t v)
@@ -197,7 +186,6 @@ public:
         std::vector<bool> remain(V, false);
         for (auto v : verticesRemain) remain[v] = true;
 
-        // int newMaxDegree = 0;
         for (auto i : verticesRemain)
         {
             auto b      = edges.begin() + begins[i];
@@ -215,7 +203,8 @@ public:
      * @param v
      * @param u
      * @return vector<edgeEle>::iterator
-     * 如果u是v的邻居，则返回u在edges[v]的迭代器；否则返回edges[v].end()
+     * If u is a neighbor of v, return the iterator of u in edges[v]; otherwise,
+     * return edges[v].end().
      */
     constexpr std::optional<std::vector<edgeEle>::iterator> isNeighbor(
     vID_t v, vID_t u) noexcept
@@ -263,16 +252,6 @@ public:
         if (it != e && it->v == u) return it;
         else return std::nullopt;
     }
-
-    /**
-     * @brief Get vertex u and v's common neighbors. sortFlag should be
-     * VertexID.
-     *
-     * @param u
-     * @param v
-     * @return std::vector<edgeEle>
-     */
-    // std::vector<edgeEle> getCommomNeighbors(vID_t u, vID_t v) const;
 
     void calTopDgrAndrmvLowProb(prob_t tau)
     {
@@ -432,30 +411,30 @@ public:
 
     std::vector<unsigned int> coreNum;
     std::vector<unsigned int> colorNum;
-    std::vector<prob_t>       probCoff;
+    std::vector<prob_t>       probTable;
     unsigned int              maxColor;
     std::vector<bool>         buff;
-
-    // vID_t const maximumV;
 
     /**
      * @brief Construct a new sub U G object
      *
-     * @param V 子图中的最大顶点个数
-     * @param maximumV 原图中顶点ID的最大值+1
-     * @param probCoff
+     * @param V The maximum number of vertices in the subgraph.
+     * @param maximumV The maximum value of vertex IDs in the original graph
+     * plus 1.
+     * @param probTable
      */
-    explicit subUG(vID_t V, vID_t maximumV, std::vector<prob_t> &&probCoff) :
-    V(V), probCoff(probCoff) /*, maximumV(maximumV)*/
+    explicit subUG(vID_t V, vID_t maximumV, std::vector<prob_t> &&probTable) :
+    V(V), probTable(probTable) /*, maximumV(maximumV)*/
     {
         vertices.reserve(V);
         // edges.resize(V);
         backward.reserve(V);
         coreNum.resize(V);
         colorNum.resize(V);
-        buff.assign(V + 1, false); // 多留一个位置，由于标记不存在的点
-        foreward
-        = std::vector<vID_t>(maximumV, V); // 如果被映射为V，则该点不存在
+        // Leave an extra position to mark non-existent vertex.
+        buff.assign(V + 1, false);
+        // If a vertex is mapped to V, then the vertex does not exist.
+        foreward = std::vector<vID_t>(maximumV, V);
     }
 
     unsigned int getSubGraph(vID_t v, UncertainGraph const &g, prob_t tau,
